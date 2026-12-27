@@ -1,0 +1,2649 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="description" content="看一副麻将牌，选出它全部的叫口：四川、广东、红中三种玩法，全手牌与碰杠版，读秒计时，一局 10 题，答错有拆解。" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="看叫口 · 麻将挑战" />
+<meta property="og:description" content="看一副麻将牌，选出它全部的叫口。四川 / 广东 / 红中，读秒、7 秒、3 秒三种节奏，一局 10 题。" />
+<meta name="twitter:card" content="summary" />
+<meta name="twitter:title" content="看叫口 · 麻将挑战" />
+<meta name="twitter:description" content="看一副麻将牌，选出它全部的叫口。四川 / 广东 / 红中，读秒、7 秒、3 秒三种节奏，一局 10 题。" />
+<!-- X Player Card:最终托管域名确定后,在此补 twitter:card=player、twitter:player(指向 ?embed=x 的绝对地址)、twitter:player:width/height 与封面图 twitter:image;本次不编造域名。 -->
+<link rel="icon" href="data:," />
+<title>看叫口 · 麻将挑战</title>
+<script>
+  // X 帖子内嵌入模式:?embed=x 或 #x。尽早打标记,避免先闪出开始菜单。
+  (function () {
+    try {
+      var q = new URLSearchParams(window.location.search);
+      if (q.get("embed") === "x" || window.location.hash === "#x") {
+        document.documentElement.classList.add("embed-x");
+      }
+    } catch (e) { /* 参数解析失败就按普通模式打开 */ }
+  })();
+</script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    overflow: hidden;
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    color: #f3ecd9;
+    background: radial-gradient(120% 90% at 50% 0%, #17603f 0%, #0d4a2f 46%, #07331f 100%);
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none;
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,.016) 0 2px, transparent 2px 4px),
+      repeating-linear-gradient(90deg, rgba(0,0,0,.03) 0 2px, transparent 2px 4px),
+      radial-gradient(90% 70% at 50% 42%, transparent 55%, rgba(0,0,0,.42) 100%);
+  }
+  button { font: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #f2c94c; outline-offset: 2px; }
+  .hidden { display: none !important; }
+
+  #app {
+    position: relative; z-index: 1;
+    height: 100dvh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 12px calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    max-width: 560px; margin: 0 auto;
+  }
+
+  /* ---------- HUD ---------- */
+  #hud { width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 8px; }
+  .hud-box { min-width: 0; }
+  .hud-box.right { text-align: right; }
+  .hud-label { font-size: 11px; letter-spacing: .18em; color: #b9d8c2; }
+  .hud-value {
+    font-size: clamp(23px, 6.6vw, 32px); font-weight: 800; line-height: 1.05;
+    font-variant-numeric: tabular-nums; color: #fff8e6; text-shadow: 0 2px 0 rgba(0,0,0,.35);
+    white-space: nowrap;
+  }
+  .hud-sub { font-size: 12px; color: #cfe6d4; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #streakBox { text-align: center; min-width: 96px; }
+  #streakValue {
+    font-size: clamp(20px, 6vw, 27px); font-weight: 900; line-height: 1.05; color: #ffd75e;
+    text-shadow: 0 2px 0 rgba(0,0,0,.35); font-variant-numeric: tabular-nums; display: inline-block;
+  }
+  #streakValue.pop { animation: pop .3s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes pop { 0% { transform: scale(1.5) rotate(-3deg); } 100% { transform: scale(1) rotate(0); } }
+
+  /* ---------- 计时 ---------- */
+  #timerWrap { width: 100%; margin-top: 7px; display: flex; align-items: center; gap: 10px; }
+  #timerBar {
+    flex: 1; height: 12px; border-radius: 7px; overflow: hidden;
+    background: rgba(0,0,0,.4);
+    box-shadow: inset 0 1px 3px rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.12);
+  }
+  #timerFill {
+    height: 100%; width: 100%; border-radius: 7px;
+    background: linear-gradient(180deg, #ffe08a, #f2b63c);
+    transform-origin: left; transform: scaleX(0);
+  }
+  #timerFill.danger { background: linear-gradient(180deg, #ff9a7a, #e2483d); }
+  #timerFill.over { background: linear-gradient(180deg, #ffb199, #e07b39); }
+  #timerText {
+    font-size: clamp(24px, 7vw, 32px); font-weight: 900; min-width: 104px; text-align: right;
+    font-variant-numeric: tabular-nums; color: #fff8e6; text-shadow: 0 2px 0 rgba(0,0,0,.35);
+    line-height: 1;
+  }
+  #timerText small { font-size: .52em; font-weight: 700; color: #cfe6d4; margin-left: 2px; }
+  #timerText.danger { color: #ffb199; animation: pulse .4s ease-in-out infinite alternate; }
+  @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.1); } }
+
+  /* ---------- 题面提示 ---------- */
+  #promptRow {
+    width: 100%; margin-top: 9px;
+    display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
+  }
+  #missingBadge {
+    background: linear-gradient(180deg, #e2483d, #b3271e); color: #fff7e8;
+    font-weight: 900; font-size: 14px; letter-spacing: .06em;
+    padding: 4px 12px; border-radius: 999px;
+    box-shadow: 0 3px 0 #7e1a13, 0 6px 12px rgba(0,0,0,.35);
+    white-space: nowrap;
+  }
+  #promptText {
+    font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+    font-size: clamp(19px, 5.4vw, 24px); font-weight: 900; letter-spacing: .05em; color: #fff8e6;
+    text-shadow: 0 2px 0 rgba(0,0,0,.35); white-space: nowrap;
+  }
+  #modeChip {
+    font-size: 12px; font-weight: 800; color: #ffe9a8;
+    border: 1.5px solid rgba(255,215,94,.55); border-radius: 999px; padding: 3px 10px;
+    white-space: nowrap;
+  }
+
+  /* ---------- 牌桌与手牌 ---------- */
+  #stage { width: 100%; display: flex; justify-content: center; padding-top: 9px; }
+  #table {
+    position: relative;
+    width: min(96vw, 540px);
+    padding: clamp(10px, 2.6vw, 16px) clamp(8px, 2.2vw, 14px);
+    border-radius: 22px;
+    background:
+      radial-gradient(120% 100% at 50% 30%, rgba(255,255,255,.07), transparent 60%),
+      linear-gradient(160deg, #14603c, #0b4529 70%);
+    box-shadow:
+      inset 0 0 0 2px rgba(255,255,255,.06),
+      inset 0 0 42px rgba(0,0,0,.45),
+      0 0 0 6px #5a3a20,
+      0 0 0 9px #7a5128,
+      0 18px 38px rgba(0,0,0,.5);
+  }
+  #table.shake { animation: shake .34s ease-in-out; }
+  @keyframes shake {
+    0%,100% { transform: translate(0,0); }
+    20% { transform: translate(-5px,2px); } 40% { transform: translate(5px,-2px); }
+    60% { transform: translate(-4px,-1px); } 80% { transform: translate(4px,1px); }
+  }
+  /* ---------- 副露区(碰/杠) ---------- */
+  #meldArea {
+    display: flex; justify-content: center; align-items: flex-end;
+    gap: clamp(6px, 2vw, 14px); flex-wrap: nowrap;
+    margin-bottom: 9px; padding-bottom: 9px;
+    border-bottom: 1.5px dashed rgba(255,233,168,.35);
+  }
+  .meld-group {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    background: rgba(0,0,0,.28); border-radius: 12px; padding: 4px 5px 6px;
+    box-shadow: inset 0 1px 4px rgba(0,0,0,.5), 0 1px 0 rgba(255,255,255,.08);
+  }
+  .meld-label {
+    font-size: 11.5px; font-weight: 900; letter-spacing: .14em; line-height: 1.15;
+    color: #ffe9a8; white-space: nowrap;
+  }
+  .meld-label.gang { color: #ffb199; }
+  .meld-tiles { display: flex; gap: 2.5px; }
+  .meld-tiles .tile { animation: dealIn .34s cubic-bezier(.2,1.4,.4,1) backwards; }
+  .tile.back {
+    background:
+      repeating-linear-gradient(45deg, rgba(255,255,255,.10) 0 3px, transparent 3px 7px),
+      linear-gradient(165deg, #2e9e63, #14663c 60%, #0d4a2f);
+    box-shadow:
+      inset 0 0 0 2px rgba(255,233,168,.5),
+      inset 0 -6px 10px rgba(0,0,0,.3),
+      0 3px 0 #d9cda9, 0 6px 0 #2e7d52, 0 10px 13px rgba(0,0,0,.38);
+  }
+  .hand-row { display: flex; justify-content: center; gap: 4px; }
+  .hand-row + .hand-row { margin-top: 7px; }
+  .hand-row .tile { animation: dealIn .34s cubic-bezier(.2,1.4,.4,1) backwards; }
+  @keyframes dealIn {
+    from { opacity: 0; transform: translateY(-20px) scale(.72) rotate(-4deg); }
+    to { opacity: 1; transform: translateY(0) scale(1) rotate(0); }
+  }
+  #banner {
+    position: absolute; z-index: 7; left: 50%; top: 46%;
+    transform: translate(-50%,-50%) scale(.7); opacity: 0; pointer-events: none;
+    font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+    font-size: clamp(32px, 9.4vw, 50px); font-weight: 900; letter-spacing: .06em;
+    color: #ffe9a8; white-space: nowrap;
+    text-shadow: 0 3px 0 rgba(0,0,0,.5), 0 0 30px rgba(255,190,60,.55);
+  }
+  #banner.show { animation: bannerIn 1.05s cubic-bezier(.2,1.4,.4,1) forwards; }
+  @keyframes bannerIn {
+    0% { opacity: 0; transform: translate(-50%,-50%) scale(.55) rotate(-4deg); }
+    22% { opacity: 1; transform: translate(-50%,-50%) scale(1.08) rotate(1deg); }
+    34% { transform: translate(-50%,-50%) scale(1); }
+    78% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%,-72%) scale(1); }
+  }
+
+  /* ---------- 麻将牌 ---------- */
+  .tile {
+    --tw: 46px;
+    position: relative; flex: none;
+    width: var(--tw); aspect-ratio: 0.74;
+    border-radius: 13% / 10%;
+    background: linear-gradient(165deg, #fffdf4 0%, #f7efdb 55%, #eadfc4 100%);
+    box-shadow:
+      inset 0 0 0 1px rgba(120,100,60,.28),
+      inset 0 -6px 10px rgba(160,130,70,.18),
+      inset 0 3px 5px rgba(255,255,255,.9),
+      0 3px 0 #d9cda9,
+      0 6px 0 #2e7d52,
+      0 10px 13px rgba(0,0,0,.38);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .tile.mini { --tw: clamp(21px, 6.6vw, 30px); box-shadow:
+      inset 0 0 0 1px rgba(120,100,60,.28),
+      inset 0 -3px 5px rgba(160,130,70,.18),
+      0 2px 0 #d9cda9, 0 4px 0 #2e7d52, 0 6px 8px rgba(0,0,0,.3);
+  }
+  .face { width: 88%; height: 92%; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+  .face .glyph { font-family: "Songti SC", "STSong", "Noto Serif SC", "SimSun", serif; font-weight: 900; line-height: 1; }
+  .face .num { font-size: calc(var(--tw) * .40); color: #26355e; }
+  .face .wan { font-size: calc(var(--tw) * .54); color: #c22f24; margin-top: 1px; }
+  .pips { position: relative; width: 86%; height: 90%; }
+  .pip {
+    position: absolute; width: 30%; aspect-ratio: 1; border-radius: 50%;
+    transform: translate(-50%,-50%);
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.85);
+  }
+  .pip::after { content: ""; position: absolute; inset: 30%; border-radius: 50%; background: rgba(255,255,255,.92); }
+  .pip.b { background: radial-gradient(circle at 38% 34%, #5b8fe0, #2456a6 70%); }
+  .pip.g { background: radial-gradient(circle at 38% 34%, #3fae72, #14663c 70%); }
+  .pip.r { background: radial-gradient(circle at 38% 34%, #e86a5a, #b3271e 70%); }
+  .pip.big-pip { width: 76%; }
+  .pip.big-pip::after { inset: 24%; background: radial-gradient(circle at 50% 50%, #fff 0 26%, #c22f24 27% 52%, #fff 53% 68%, transparent 69%); }
+  .sticks { position: relative; width: 86%; height: 92%; }
+  .stick {
+    position: absolute; width: 17%; height: 30%;
+    transform: translate(-50%,-50%);
+    border-radius: 46% / 16%;
+    box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.75);
+  }
+  .stick::before, .stick::after {
+    content: ""; position: absolute; left: 8%; right: 8%; height: 3px;
+    background: rgba(255,255,255,.85); border-radius: 2px;
+  }
+  .stick::before { top: 30%; } .stick::after { top: 62%; }
+  .stick.g { background: linear-gradient(180deg, #2f9e63, #14663c); }
+  .stick.b { background: linear-gradient(180deg, #4a7fd4, #2456a6); }
+  .stick.r { background: linear-gradient(180deg, #e05a4a, #b3271e); }
+  .stick.solo { width: 32%; height: 84%; }
+  /* 字牌: 东南西北 / 中发白 */
+  .face .honor { font-size: calc(var(--tw) * .60); color: #26355e; }
+  .face .honor.zhong { color: #c22f24; font-size: calc(var(--tw) * .66); }
+  .face .honor.fa { color: #14663c; }
+  .bai-box {
+    width: 64%; aspect-ratio: 0.8;
+    border: calc(var(--tw) * .07) solid #2456a6; border-radius: 16%;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .bai-box .honor { color: #2456a6; font-size: calc(var(--tw) * .42); }
+  /* 赖子牌(红中): 金边 + 角标 */
+  .tile.wild {
+    background: linear-gradient(165deg, #fffbe9 0%, #fdf0c2 55%, #f3dd96 100%);
+    box-shadow:
+      inset 0 0 0 2px #d9a521,
+      inset 0 -6px 10px rgba(190,140,30,.25),
+      inset 0 3px 5px rgba(255,255,255,.95),
+      0 0 0 1.5px rgba(255,215,94,.85),
+      0 3px 0 #d9cda9,
+      0 6px 0 #2e7d52,
+      0 10px 13px rgba(0,0,0,.38),
+      0 0 14px rgba(255,200,70,.55);
+  }
+  .tile.wild::after {
+    content: attr(data-badge);
+    position: absolute; top: -7px; right: -6px; z-index: 2;
+    background: linear-gradient(180deg, #e2483d, #b3271e); color: #fff7e8;
+    font-size: 10.5px; font-weight: 900; letter-spacing: .04em; line-height: 1;
+    padding: 3px 5px; border-radius: 999px; white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(0,0,0,.4);
+  }
+  .tile.mini.wild::after { font-size: 8.5px; top: -6px; right: -5px; padding: 2px 4px; }
+
+  /* ---------- 答题区 ---------- */
+  #answerArea {
+    width: min(96vw, 540px); flex: 1; min-height: 0;
+    display: flex; flex-direction: column; padding-top: 12px;
+  }
+  #options {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 9px;
+    overflow-y: auto; min-height: 0; align-content: start; padding-top: 8px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .opt {
+    position: relative; border: 0; border-radius: 16px;
+    min-height: 84px; padding: 10px 6px 9px;
+    background: linear-gradient(180deg, #fff6dd, #f0dfae);
+    color: #4a3410;
+    box-shadow: 0 4px 0 #b98f3e, 0 9px 16px rgba(0,0,0,.35);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+    transition: transform .08s ease, box-shadow .08s ease, opacity .18s ease, background .18s ease;
+  }
+  .opt:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #b98f3e, 0 4px 8px rgba(0,0,0,.35); }
+  .opt-tiles { display: flex; gap: 3px; justify-content: center; flex-wrap: wrap; max-width: 100%; row-gap: 5px; }
+  .opt-label {
+    font-size: 14.5px; font-weight: 900; letter-spacing: .02em; line-height: 1.3;
+    text-align: center; overflow-wrap: anywhere; max-width: 100%;
+  }
+  /* 解释阶段选项收起小牌, 给拆解留地方 */
+  #answerArea.explaining .opt { min-height: 48px; padding: 7px 6px; }
+  #answerArea.explaining .opt-tiles { display: none; }
+  #answerArea.explaining .opt-label { font-size: 13.5px; }
+  .opt:disabled { cursor: default; }
+  .opt.dim { opacity: .42; }
+  .opt.correct {
+    background: linear-gradient(180deg, #b9f0c6, #6fce8b); color: #0c3d20;
+    box-shadow: 0 4px 0 #2e7d52, 0 0 0 3px rgba(140,255,175,.8), 0 10px 20px rgba(0,0,0,.4);
+  }
+  .opt.wrong {
+    background: linear-gradient(180deg, #ffc4b8, #f08a76); color: #5c1408;
+    box-shadow: 0 4px 0 #b3271e, 0 0 0 3px rgba(255,150,130,.8), 0 10px 20px rgba(0,0,0,.4);
+    animation: shake .34s ease-in-out;
+  }
+  .opt.correct::after, .opt.wrong::after {
+    position: absolute; top: -9px; right: -6px;
+    width: 26px; height: 26px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: 900; color: #fff;
+    box-shadow: 0 3px 8px rgba(0,0,0,.4);
+  }
+  .opt.correct::after { content: "✓"; background: #1d9e57; }
+  .opt.wrong::after { content: "✕"; background: #d63a2c; }
+
+  /* ---------- 解释拆解 ---------- */
+  #explainWrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #explainScroll {
+    flex: 1; min-height: 0; overflow-y: auto;
+    background: linear-gradient(170deg, #fdf6df, #f3e5bd);
+    color: #3d2c10; border-radius: 18px;
+    box-shadow: 0 0 0 3px #b98f3e, 0 14px 30px rgba(0,0,0,.45);
+    padding: 13px 15px 11px;
+    animation: panelIn .3s cubic-bezier(.2,1.5,.4,1);
+    -webkit-overflow-scrolling: touch;
+  }
+  @keyframes panelIn { from { transform: translateY(18px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+  #resultLine { font-size: 19px; font-weight: 900; line-height: 1.35; }
+  #resultLine.good { color: #14663c; }
+  #resultLine.bad { color: #b3271e; }
+  #resultLine .pts { color: #b3271e; font-variant-numeric: tabular-nums; }
+  #diffLine { margin-top: 3px; font-size: 14.5px; font-weight: 700; color: #7a5a1e; line-height: 1.45; }
+  #diffLine:empty { display: none; }
+  .decomp-title {
+    margin-top: 10px; font-size: 12px; letter-spacing: .16em; color: #8a6f3c; font-weight: 800;
+  }
+  .decomp-line {
+    margin-top: 6px; font-size: 15px; line-height: 1.55; color: #4a3a18;
+    background: rgba(255,255,255,.5); border: 1px solid rgba(185,143,62,.4);
+    border-radius: 11px; padding: 7px 10px;
+  }
+  .decomp-line b { color: #b3271e; white-space: nowrap; }
+  .decomp-line .grp { white-space: nowrap; font-weight: 700; }
+  .decomp-line .pair-grp { color: #14663c; }
+  #nextBtn {
+    margin-top: 10px; width: 100%; min-height: 54px; flex: none;
+    border: 0; border-radius: 16px;
+    background: linear-gradient(180deg, #e2483d, #b3271e);
+    color: #fff7e8; font-size: 20px; font-weight: 900; letter-spacing: .14em;
+    box-shadow: 0 5px 0 #7e1a13, 0 12px 22px rgba(140,30,20,.4);
+    transition: transform .08s ease, box-shadow .08s ease;
+  }
+  #nextBtn:active { transform: translateY(4px); box-shadow: 0 1px 0 #7e1a13, 0 6px 12px rgba(140,30,20,.4); }
+
+  /* ---------- 10 题进度点 ---------- */
+  #progressDots {
+    display: flex; gap: 7px; justify-content: center; align-items: center;
+    padding-top: 12px; min-height: 24px;
+  }
+  #progressDots .dot {
+    width: 11px; height: 11px; border-radius: 50%;
+    background: rgba(255,255,255,.22);
+    box-shadow: inset 0 1px 2px rgba(0,0,0,.4);
+    transition: background .2s ease, transform .2s ease;
+  }
+  #progressDots .dot.current {
+    background: #ffd75e; transform: scale(1.35);
+    box-shadow: 0 0 0 3px rgba(255,215,94,.35), 0 0 12px rgba(255,200,70,.7);
+  }
+  #progressDots .dot.right { background: #3fce7d; }
+  #progressDots .dot.wrong { background: #e2483d; }
+
+  /* ---------- 控制 ---------- */
+  #controls { width: min(96vw, 540px); display: flex; gap: 9px; justify-content: center; padding-top: 10px; }
+  .ctl {
+    flex: 1; max-width: 150px; min-height: 48px;
+    border: 0; border-radius: 14px;
+    background: linear-gradient(180deg, #fff6dd, #f0dfae);
+    color: #5a3d12; font-weight: 800; font-size: 15px;
+    box-shadow: 0 4px 0 #b98f3e, 0 8px 14px rgba(0,0,0,.35);
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+    white-space: nowrap; padding: 0 6px;
+    transition: transform .08s ease, box-shadow .08s ease, opacity .15s ease;
+  }
+  .ctl:active { transform: translateY(3px); box-shadow: 0 1px 0 #b98f3e, 0 4px 8px rgba(0,0,0,.35); }
+  .ctl:disabled { opacity: .45; }
+  .ctl svg { width: 19px; height: 19px; flex: none; }
+
+  /* ---------- 粒子/飘分 ---------- */
+  #fx { position: fixed; inset: 0; z-index: 25; pointer-events: none; }
+  #floaters { position: fixed; inset: 0; z-index: 26; pointer-events: none; }
+  .floater {
+    position: absolute; transform: translate(-50%,-50%);
+    font-weight: 900; font-size: clamp(20px, 6vw, 28px); color: #ffe08a;
+    text-shadow: 0 2px 0 rgba(0,0,0,.55), 0 0 14px rgba(255,190,60,.45);
+    animation: floatUp .9s ease-out forwards; white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .floater.streak { color: #ffb199; font-size: clamp(16px, 4.8vw, 21px); }
+  @keyframes floatUp {
+    0% { opacity: 0; transform: translate(-50%,-30%) scale(.6); }
+    18% { opacity: 1; transform: translate(-50%,-60%) scale(1.18); }
+    100% { opacity: 0; transform: translate(-50%,-200%) scale(1); }
+  }
+
+  /* ---------- 覆盖层 ---------- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: center;
+    padding: 18px 16px calc(18px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    background: rgba(3, 26, 16, .66);
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  }
+  .panel {
+    width: min(94vw, 420px); text-align: center;
+    background: linear-gradient(170deg, #fdf6df, #f3e5bd);
+    color: #3d2c10; border-radius: 24px;
+    padding: 20px 18px 18px;
+    box-shadow: 0 0 0 3px #b98f3e, 0 24px 50px rgba(0,0,0,.55);
+    animation: panelIn .35s cubic-bezier(.2,1.5,.4,1);
+    max-height: calc(100dvh - 36px - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); overflow-y: auto;
+  }
+  .panel h1 {
+    margin: 0; font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+    font-size: clamp(34px, 9.4vw, 42px); letter-spacing: .08em; color: #0d4a2f;
+  }
+  .panel h2 {
+    margin: 0; font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+    font-size: clamp(30px, 8.6vw, 38px); letter-spacing: .06em; color: #0d4a2f;
+  }
+  .panel .sub { margin-top: 4px; font-size: 13.5px; font-weight: 800; letter-spacing: .22em; color: #b3271e; }
+  .panel .rule { margin: 11px auto 0; font-size: 15.5px; line-height: 1.55; color: #5d4a24; }
+  .panel .rule b { color: #b3271e; }
+  .demo-row { display: flex; gap: 7px; justify-content: center; align-items: center; margin: 11px 0 2px; }
+  .demo-row .tile { --tw: 40px; animation: demoBob 1.6s ease-in-out infinite alternate; }
+  .demo-row .tile:nth-child(2) { animation-delay: .16s; }
+  .demo-row .tile:nth-child(3) { animation-delay: .32s; }
+  .demo-row .tile:nth-child(4) { animation-delay: .48s; }
+  .demo-row .tile:nth-child(5) { animation-delay: .64s; }
+  @keyframes demoBob { from { transform: translateY(0); } to { transform: translateY(-7px); } }
+  .demo-q {
+    font-family: "Songti SC", "STSong", serif; font-size: 26px; font-weight: 900; color: #b3271e;
+    margin-left: 3px;
+  }
+  .section-label {
+    margin-top: 15px; text-align: left;
+    font-size: 12px; font-weight: 900; letter-spacing: .24em; color: #8a6f3c;
+  }
+  .variant-grid {
+    margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; text-align: center;
+  }
+  .variant-btn {
+    border: 2.5px solid rgba(185,143,62,.55); border-radius: 15px;
+    background: rgba(255,255,255,.45); color: #4a3410;
+    padding: 8px 4px 7px; text-align: center;
+    transition: border-color .12s ease, background .12s ease, transform .08s ease;
+  }
+  .variant-btn:active { transform: translateY(2px); }
+  .variant-btn.selected {
+    border-color: #b3271e; background: rgba(255,244,214,.95);
+    box-shadow: 0 4px 14px rgba(140,30,20,.22);
+  }
+  .variant-btn .v-name { font-size: 15.5px; font-weight: 900; letter-spacing: .02em; white-space: nowrap; }
+  .variant-btn.selected .v-name { color: #b3271e; }
+  .variant-btn .v-desc { font-size: 11px; color: #7a6234; margin-top: 2px; line-height: 1.35; }
+  #variantRule {
+    margin-top: 9px; font-size: 13px; line-height: 1.5; color: #7a5a1e;
+    background: rgba(255,255,255,.5); border: 1px solid rgba(185,143,62,.4);
+    border-radius: 11px; padding: 7px 10px; text-align: left;
+  }
+  .form-grid { margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .form-btn {
+    border: 2.5px solid rgba(185,143,62,.55); border-radius: 15px;
+    background: rgba(255,255,255,.45); color: #4a3410;
+    padding: 8px 4px 7px; text-align: center;
+    transition: border-color .12s ease, background .12s ease, transform .08s ease;
+  }
+  .form-btn:active { transform: translateY(2px); }
+  .form-btn.selected {
+    border-color: #b3271e; background: rgba(255,244,214,.95);
+    box-shadow: 0 4px 14px rgba(140,30,20,.22);
+  }
+  .form-btn .f-name { font-size: 15.5px; font-weight: 900; letter-spacing: .03em; white-space: nowrap; }
+  .form-btn.selected .f-name { color: #b3271e; }
+  .form-btn .f-desc { font-size: 11px; color: #7a6234; margin-top: 2px; line-height: 1.35; }
+  .mode-list { margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  @media (max-height: 860px) {
+    .panel { padding: 14px 16px 14px; }
+    .panel h1 { font-size: 30px; }
+    .demo-row { margin: 7px 0 0; }
+    .demo-row .tile { --tw: 34px; }
+    .panel .rule { margin-top: 7px; font-size: 14px; }
+    .section-label { margin-top: 10px; }
+    .variant-btn { padding: 7px 10px; }
+    #variantRule { margin-top: 7px; padding: 6px 10px; }
+    .big-btn { margin-top: 13px; min-height: 54px; }
+  }
+  .mode-btn {
+    width: 100%; border: 2.5px solid rgba(185,143,62,.55); border-radius: 16px;
+    background: rgba(255,255,255,.45); color: #4a3410;
+    padding: 9px 6px 8px; display: flex; flex-direction: column; align-items: center; gap: 5px;
+    text-align: center;
+    transition: border-color .12s ease, background .12s ease, transform .08s ease;
+  }
+  .mode-btn .m-name { font-size: 15.5px !important; white-space: nowrap; }
+  .mode-btn .m-name .tag { white-space: nowrap; }
+  .mode-btn .m-desc { font-size: 11.5px !important; }
+  .mode-btn:active { transform: translateY(2px); }
+  .mode-btn .dot {
+    flex: none; width: 21px; height: 21px; border-radius: 50%;
+    border: 2.5px solid #b98f3e; position: relative;
+  }
+  .mode-btn.selected { border-color: #b3271e; background: rgba(255,244,214,.95); box-shadow: 0 4px 14px rgba(140,30,20,.22); }
+  .mode-btn.selected .dot { border-color: #b3271e; }
+  .mode-btn.selected .dot::after {
+    content: ""; position: absolute; inset: 3px; border-radius: 50%; background: #c22f24;
+  }
+  .mode-btn .m-name { font-size: 17.5px; font-weight: 900; letter-spacing: .04em; }
+  .mode-btn .m-name .tag {
+    font-size: 11px; font-weight: 900; color: #fff7e8; background: #c22f24;
+    border-radius: 999px; padding: 2px 8px; margin-left: 7px; vertical-align: 2px; letter-spacing: .08em;
+  }
+  .mode-btn .m-desc { font-size: 13px; color: #7a6234; margin-top: 1px; line-height: 1.4; }
+  .big-btn {
+    margin-top: 18px; width: 100%; min-height: 58px;
+    border: 0; border-radius: 16px;
+    background: linear-gradient(180deg, #e2483d, #b3271e);
+    color: #fff7e8; font-size: 21px; font-weight: 900; letter-spacing: .14em;
+    box-shadow: 0 5px 0 #7e1a13, 0 12px 22px rgba(140,30,20,.4);
+    transition: transform .08s ease, box-shadow .08s ease;
+  }
+  .big-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #7e1a13, 0 6px 12px rgba(140,30,20,.4); }
+  .ghost-btn {
+    margin-top: 11px; width: 100%; min-height: 50px;
+    border: 2px solid #b98f3e; border-radius: 16px; background: transparent;
+    color: #7a5a1e; font-size: 16.5px; font-weight: 800; letter-spacing: .1em;
+    transition: transform .08s ease, background .12s ease;
+  }
+  .ghost-btn:active { transform: translateY(2px); background: rgba(185,143,62,.14); }
+  .best-line { margin-top: 13px; font-size: 13.5px; color: #8a6f3c; font-variant-numeric: tabular-nums; }
+  .final-score {
+    font-size: clamp(52px, 15vw, 68px); font-weight: 900; line-height: 1.05;
+    color: #b3271e; font-variant-numeric: tabular-nums; margin-top: 4px;
+  }
+  .final-title { font-size: 17px; font-weight: 800; color: #0d4a2f; letter-spacing: .2em; margin-top: 2px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 17px; }
+  .stat {
+    flex: 1 1 29%; min-width: 86px;
+    background: rgba(255,255,255,.55); border: 1px solid rgba(185,143,62,.45);
+    border-radius: 14px; padding: 10px 4px 8px;
+  }
+  .stat .v { font-size: 21px; font-weight: 900; color: #3d2c10; font-variant-numeric: tabular-nums; line-height: 1.15; white-space: nowrap; }
+  .stat .k { font-size: 11.5px; color: #8a6f3c; letter-spacing: .1em; margin-top: 2px; }
+  .new-best {
+    display: none; margin: 11px auto 0; width: fit-content;
+    background: #c22f24; color: #fff7e8; font-weight: 900; font-size: 13.5px;
+    padding: 4px 14px; border-radius: 999px; letter-spacing: .16em;
+    animation: pop .4s cubic-bezier(.2,1.6,.4,1);
+  }
+  .new-best.show { display: block; }
+
+  /* ---------- X 帖子内嵌入模式 (?embed=x / #x) ----------
+     小窗优先:关键选项靠上,底部只留进度点与控制钮;
+     手机端 X 面板可能遮住底部,答题与下一题都不压在最下面。 */
+  #embedIntro { display: none; }
+  .embed-x #embedIntro {
+    display: block; width: 100%; text-align: center;
+    font-size: 15.5px; font-weight: 900; letter-spacing: .04em; color: #fff8e6;
+    text-shadow: 0 2px 0 rgba(0,0,0,.35); line-height: 1.3; padding-bottom: 5px;
+  }
+  .embed-x #app {
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 10px calc(8px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+  }
+  .embed-x .hud-label { font-size: 10px; letter-spacing: .14em; }
+  .embed-x .hud-value { font-size: 21px; }
+  .embed-x #streakValue { font-size: 19px; }
+  .embed-x .hud-sub { display: none; }
+  .embed-x #timerWrap { margin-top: 5px; }
+  .embed-x #timerBar { height: 9px; }
+  .embed-x #timerText { font-size: 22px; min-width: 82px; }
+  .embed-x #promptRow { margin-top: 6px; }
+  .embed-x #promptText { display: none; } /* 说明句在顶部 #embedIntro */
+  .embed-x #missingBadge { font-size: 13px; padding: 3px 10px; }
+  .embed-x #modeChip { font-size: 11.5px; padding: 2px 9px; }
+  .embed-x #stage { padding-top: 7px; }
+  .embed-x #table { width: min(98vw, 540px); padding: 9px 8px; border-radius: 18px;
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.06), inset 0 0 42px rgba(0,0,0,.45),
+      0 0 0 4px #5a3a20, 0 0 0 6px #7a5128, 0 14px 30px rgba(0,0,0,.5); }
+  .embed-x #meldArea { margin-bottom: 6px; padding-bottom: 6px; gap: clamp(4px, 1.6vw, 10px); }
+  .embed-x .meld-group { padding: 3px 4px 5px; border-radius: 10px; }
+  .embed-x .meld-label { font-size: 11px; }
+  .embed-x .hand-row + .hand-row { margin-top: 5px; }
+  .embed-x #answerArea { width: min(98vw, 540px); padding-top: 8px; }
+  .embed-x #options { gap: 7px; padding-top: 7px; }
+  .embed-x .opt { min-height: 62px; padding: 7px 5px; border-radius: 14px; gap: 4px; }
+  .embed-x .opt-label { font-size: 14px; }
+  .embed-x .tile.mini { --tw: clamp(18px, 5.4vw, 23px); }
+  .embed-x .opt.many .opt-tiles { display: none; } /* 十三幺等叫口太多时只留文字,保证小窗不溢出 */
+  .embed-x #answerArea.explaining .opt { min-height: 40px; padding: 5px 5px; }
+  .embed-x #explainWrap { flex: 0 1 auto; }
+  .embed-x #explainScroll { flex: 0 1 auto; max-height: min(300px, 34dvh); padding: 10px 12px 9px; }
+  .embed-x #resultLine { font-size: 17px; }
+  .embed-x #nextBtn { min-height: 48px; font-size: 18px; margin-top: 8px; }
+  .embed-x #progressDots { padding-top: 7px; min-height: 18px; gap: 6px; }
+  .embed-x #progressDots .dot { width: 9px; height: 9px; }
+  .embed-x #controls { width: min(98vw, 540px); padding-top: 7px; gap: 7px; }
+  .embed-x .ctl { min-height: 40px; font-size: 14px; border-radius: 12px; }
+  .embed-x #startOverlay { display: none !important; } /* 嵌入模式没有开始菜单 */
+  .embed-x #pauseModeBtn, .embed-x #overModeBtn { display: none; }
+  .embed-x .overlay { padding: 10px 10px calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+  .embed-x .panel { width: min(96vw, 420px); padding: 12px 14px 11px; border-radius: 20px; }
+  .embed-x .panel h2 { font-size: 24px; }
+  .embed-x .final-score { font-size: 38px; margin-top: 2px; }
+  .embed-x .final-title { font-size: 15px; }
+  .embed-x .stats { margin-top: 8px; gap: 6px; }
+  .embed-x .stat { padding: 5px 3px; min-width: 76px; }
+  .embed-x .stat .v { font-size: 17px; }
+  .embed-x .big-btn { margin-top: 10px; min-height: 47px; font-size: 19px; }
+  .embed-x .ghost-btn { margin-top: 8px; min-height: 44px; }
+  .embed-x .best-line { display: none; } /* 小窗结算只留分数/统计/切换,最高分不占高度 */
+  /* 结算/暂停内的玩法与时间切换(仅嵌入模式显示,点选直接开新局) */
+  .embed-switch { display: none; }
+  .embed-x .embed-switch { display: block; margin-top: 10px; text-align: left; }
+  .embed-switch .section-label { margin-top: 0; }
+  .embed-switch .switch-grid { margin-top: 5px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
+  .embed-switch .switch-grid + .section-label { margin-top: 8px; }
+  .switch-btn {
+    border: 2.5px solid rgba(185,143,62,.55); border-radius: 13px;
+    background: rgba(255,255,255,.45); color: #4a3410;
+    min-height: 39px; padding: 6px 2px; text-align: center;
+    font-size: 14.5px; font-weight: 900; letter-spacing: .02em; white-space: nowrap;
+    transition: border-color .12s ease, background .12s ease, transform .08s ease;
+  }
+  .switch-btn:active { transform: translateY(2px); }
+  .switch-btn.selected {
+    border-color: #b3271e; background: rgba(255,244,214,.95); color: #b3271e;
+    box-shadow: 0 4px 14px rgba(140,30,20,.22);
+  }
+  @media (max-height: 560px) {
+    .embed-x #embedIntro { font-size: 14.5px; padding-bottom: 3px; }
+    .embed-x .hud-value { font-size: 19px; }
+    .embed-x #timerText { font-size: 20px; }
+    .embed-x .opt { min-height: 54px; }
+    .embed-x .tile.mini { --tw: clamp(17px, 5vw, 21px); }
+    .embed-x .ctl { min-height: 37px; }
+    .embed-x #explainScroll { max-height: 30dvh; }
+    /* 矮窗解释阶段收起选项(结果行已写明答案),把高度留给拆解与下一题 */
+    .embed-x #answerArea.explaining #options { display: none; }
+    /* 矮窗多叫口选项只留文字,避免小牌+长标签把选项撑高溢出 */
+    .embed-x .opt.mid .opt-tiles { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .opt, .ctl, .big-btn, .ghost-btn, #nextBtn { transition: none; }
+    .demo-row .tile, #timerText.danger, .hand-row .tile, .meld-tiles .tile, .panel, #explainScroll { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="embedIntro">看这副牌叫什么，选全部叫口</div>
+  <div id="hud">
+    <div class="hud-box">
+      <div class="hud-label">分数</div>
+      <div class="hud-value" id="scoreValue">0</div>
+      <div class="hud-sub" id="bestSub">最高 0</div>
+    </div>
+    <div class="hud-box" id="streakBox">
+      <div class="hud-label">连对</div>
+      <div><span id="streakValue">×0</span></div>
+      <div class="hud-sub" id="correctSub">答对 0 题</div>
+    </div>
+    <div class="hud-box right">
+      <div class="hud-label">题目</div>
+      <div class="hud-value" id="qValue">–/10</div>
+      <div class="hud-sub" id="modeSub">读秒模式</div>
+    </div>
+  </div>
+
+  <div id="timerWrap">
+    <div id="timerBar"><div id="timerFill"></div></div>
+    <div id="timerText">0.00<small>秒</small></div>
+  </div>
+
+  <div id="promptRow">
+    <span id="missingBadge">定缺 · 条</span>
+    <span id="promptText">它叫哪几张？</span>
+    <span id="modeChip">读秒</span>
+  </div>
+
+  <div id="stage">
+    <div id="table">
+      <div id="meldArea" class="hidden" aria-label="已碰杠的副露"></div>
+      <div id="hand" role="img" aria-label="手牌"></div>
+      <div id="banner"></div>
+    </div>
+  </div>
+
+  <div id="answerArea">
+    <div id="options" role="group" aria-label="叫口选项"></div>
+    <div id="explainWrap" class="hidden">
+      <div id="explainScroll">
+        <div id="resultLine"></div>
+        <div id="diffLine"></div>
+        <div class="decomp-title">为什么叫这些 · 拆解</div>
+        <div id="decompList"></div>
+      </div>
+      <button id="nextBtn" type="button">下 一 题</button>
+    </div>
+  </div>
+
+  <div id="progressDots" aria-hidden="true"></div>
+
+  <div id="controls">
+    <button class="ctl" id="pauseBtn" type="button" aria-label="暂停游戏">
+      <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4.2" height="15" rx="1.4"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.4"/></svg>
+      暂停
+    </button>
+    <button class="ctl" id="restartBtn" type="button" aria-label="重新开始">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 3v4h-4"/></svg>
+      重开
+    </button>
+    <button class="ctl" id="soundBtn" type="button" aria-label="音效开关" aria-pressed="true">
+      <svg id="soundIconOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19z" fill="currentColor" stroke="none"/><path d="M15 9.5a4 4 0 0 1 0 5M17.8 7a7.4 7.4 0 0 1 0 10"/></svg>
+      <svg id="soundIconOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M11 5 6.5 9H3v6h3.5L11 19z" fill="currentColor" stroke="none"/><path d="m15.5 9.5 5 5m0-5-5 5"/></svg>
+      <span id="soundLabel">音效开</span>
+    </button>
+  </div>
+</div>
+
+<canvas id="fx"></canvas>
+<div id="floaters"></div>
+
+<!-- 开始 / 选模式 -->
+<div class="overlay" id="startOverlay">
+  <div class="panel">
+    <h1>看叫口</h1>
+    <div class="sub">麻将挑战 · 听牌选全部叫口</div>
+    <div class="demo-row" id="demoRow" aria-hidden="true"></div>
+    <p class="rule">选出它<b>全部的叫口</b>，漏一张、多一张都算错。一局 10 题，碰杠版只看手上剩的牌。</p>
+    <div class="section-label">选玩法</div>
+    <div class="variant-grid" role="radiogroup" aria-label="选择麻将玩法">
+      <button class="variant-btn selected" type="button" data-variant="sichuan" role="radio" aria-checked="true">
+        <div class="v-name">四川麻将</div>
+        <div class="v-desc">缺一门 · 无字牌</div>
+      </button>
+      <button class="variant-btn" type="button" data-variant="guangdong" role="radio" aria-checked="false">
+        <div class="v-name">广东麻将</div>
+        <div class="v-desc">带字牌中发白</div>
+      </button>
+      <button class="variant-btn" type="button" data-variant="hongzhong" role="radio" aria-checked="false">
+        <div class="v-name">红中麻将</div>
+        <div class="v-desc">红中当赖子</div>
+      </button>
+    </div>
+    <div id="variantRule"></div>
+    <div class="section-label">选牌面形式</div>
+    <div class="form-grid" role="radiogroup" aria-label="选择牌面形式">
+      <button class="form-btn" type="button" data-form="full" role="radio" aria-checked="false">
+        <div class="f-name">全手牌</div>
+        <div class="f-desc">13 张全在手上</div>
+      </button>
+      <button class="form-btn" type="button" data-form="meld" role="radio" aria-checked="false">
+        <div class="f-name">碰杠版</div>
+        <div class="f-desc">只看手上剩牌</div>
+      </button>
+      <button class="form-btn selected" type="button" data-form="mixed" role="radio" aria-checked="true">
+        <div class="f-name">随机混合</div>
+        <div class="f-desc">两种随机出现</div>
+      </button>
+    </div>
+    <div class="section-label">选时间模式</div>
+    <div class="mode-list" role="radiogroup" aria-label="选择时间模式">
+      <button class="mode-btn selected" type="button" data-mode="stopwatch" role="radio" aria-checked="true">
+        <span class="dot"></span>
+        <span>
+          <span class="m-name">读秒模式<span class="tag">推荐</span></span>
+          <div class="m-desc">看清再选，记用时</div>
+        </span>
+      </button>
+      <button class="mode-btn" type="button" data-mode="challenge7" role="radio" aria-checked="false">
+        <span class="dot"></span>
+        <span>
+          <span class="m-name">7 秒挑战</span>
+          <div class="m-desc">挑战平均水平</div>
+        </span>
+      </button>
+      <button class="mode-btn" type="button" data-mode="challenge3" role="radio" aria-checked="false">
+        <span class="dot"></span>
+        <span>
+          <span class="m-name">3 秒极限</span>
+          <div class="m-desc">眼快手快</div>
+        </span>
+      </button>
+    </div>
+    <button class="big-btn" id="startBtn" type="button">开 始 读 秒</button>
+    <div class="best-line" id="startBest"></div>
+  </div>
+</div>
+
+<!-- 暂停（遮住牌面） -->
+<div class="overlay hidden" id="pauseOverlay">
+  <div class="panel">
+    <h2>暂停一下</h2>
+    <p class="rule" id="pauseInfo">牌面已遮住，计时也停了，喝口水再回来。</p>
+    <button class="big-btn" id="resumeBtn" type="button">继 续 游 戏</button>
+    <button class="ghost-btn" id="pauseRestartBtn" type="button">重新开局</button>
+    <button class="ghost-btn" id="pauseModeBtn" type="button">换玩法 / 模式</button>
+    <div class="embed-switch" aria-label="切换玩法或时间模式">
+      <div class="section-label">换玩法（直接开新局）</div>
+      <div class="switch-grid" role="group" aria-label="选择麻将玩法">
+        <button class="switch-btn" type="button" data-switch-variant="sichuan">四川</button>
+        <button class="switch-btn" type="button" data-switch-variant="guangdong">广东</button>
+        <button class="switch-btn" type="button" data-switch-variant="hongzhong">红中</button>
+      </div>
+      <div class="section-label">换时间模式</div>
+      <div class="switch-grid" role="group" aria-label="选择时间模式">
+        <button class="switch-btn" type="button" data-switch-mode="stopwatch">读秒</button>
+        <button class="switch-btn" type="button" data-switch-mode="challenge7">7 秒挑战</button>
+        <button class="switch-btn" type="button" data-switch-mode="challenge3">3 秒极限</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 结算 -->
+<div class="overlay hidden" id="overOverlay">
+  <div class="panel">
+    <h2 id="overTitle">打完啦</h2>
+    <div class="final-title" id="finalTitle">小试身手</div>
+    <div class="final-score" id="finalScore">0</div>
+    <div class="new-best" id="newBest">新 纪 录</div>
+    <div class="stats" id="finalStats"></div>
+    <button class="big-btn" id="againBtn" type="button">再 来 一 局</button>
+    <button class="ghost-btn" id="overModeBtn" type="button">换玩法 / 模式</button>
+    <div class="embed-switch" aria-label="切换玩法或时间模式">
+      <div class="section-label">换玩法（直接开新局）</div>
+      <div class="switch-grid" role="group" aria-label="选择麻将玩法">
+        <button class="switch-btn" type="button" data-switch-variant="sichuan">四川</button>
+        <button class="switch-btn" type="button" data-switch-variant="guangdong">广东</button>
+        <button class="switch-btn" type="button" data-switch-variant="hongzhong">红中</button>
+      </div>
+      <div class="section-label">换时间模式</div>
+      <div class="switch-grid" role="group" aria-label="选择时间模式">
+        <button class="switch-btn" type="button" data-switch-mode="stopwatch">读秒</button>
+        <button class="switch-btn" type="button" data-switch-mode="challenge7">7 秒挑战</button>
+        <button class="switch-btn" type="button" data-switch-mode="challenge3">3 秒极限</button>
+      </div>
+    </div>
+    <div class="best-line" id="overBest"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ============================================================
+     牌的表示: id 0-26 = 万筒条(suit*9+rank-1), 27-33 = 字牌
+     27东 28南 29西 30北 31中 32发 33白
+     玩法差异:
+       四川: 万筒条缺一门, 无字牌
+       广东: 34 种全有, 字牌只能刻子/将, 可胡十三幺
+       红中: 万筒条 + 红中(31)是赖子, 可当任意万筒条
+     ============================================================ */
+  var SUIT_NAMES = ["万", "筒", "条"];
+  var NUM = ["一", "二", "三", "四", "五", "六", "七", "八", "九"];
+  var HONOR_NAMES = ["东", "南", "西", "北", "中", "发", "白"];
+  var ZHONG = 31;
+  function tileNameRaw(id) {
+    if (id >= 27) return HONOR_NAMES[id - 27];
+    return (id % 9 + 1) + SUIT_NAMES[Math.floor(id / 9)];
+  }
+  function tileName(id, variant) {
+    if (variant === "hongzhong" && id === ZHONG) return "红中";
+    return tileNameRaw(id);
+  }
+  function setName(ids, variant) {
+    return ids.map(function (id) { return tileName(id, variant); }).join("、");
+  }
+  function setKey(ids) { return ids.slice().sort(function (a, b) { return a - b; }).join(","); }
+  function rangeIds(a, b) { var out = []; for (var i = a; i <= b; i++) out.push(i); return out; }
+
+  var VARIANTS = {
+    sichuan: {
+      label: "四川麻将", short: "四川", badge: null,
+      rule: "四川规则：定缺一门，手牌只有另外两门万/筒/条，没有字牌。可以胡七对（含龙七对）。"
+    },
+    guangdong: {
+      label: "广东麻将", short: "广东", badge: "广东 · 带字牌",
+      rule: "广东规则：万筒条加东南西北、中发白，不定缺。字牌只能做刻子或将、不能凑顺子；可以胡七对和十三幺。"
+    },
+    hongzhong: {
+      label: "红中麻将", short: "红中", badge: "红中赖子",
+      rule: "红中规则：万筒条加 4 张红中，红中是赖子，可当任意一张万筒条凑顺子、刻子、将或七对。摸到红中本身也算叫口。"
+    }
+  };
+
+  /* ============================================================
+     听牌求解器 (cfg: {wild, pool, thirteen, melds/meldCount/meldCounts})
+     全手牌胡牌 = 标准型(4 面子+将) / 七对 / 十三幺(广东)
+     碰杠版: 副露 k 组(碰/杠刻子), 手牌+摸牌凑 (4-k) 面子+将, 无七对/十三幺
+     赖子可当任意允许牌; 副露+手牌合计已有 4 张的牌不能叫(杠占满)。
+     ============================================================ */
+  function countsOf(hand) {
+    var c = new Array(34).fill(0);
+    hand.forEach(function (t) { c[t]++; });
+    return c;
+  }
+  function isSevenPairs(c, wild) {
+    var w = wild >= 0 ? c[wild] : 0, singles = 0;
+    for (var i = 0; i < 34; i++) {
+      if (i === wild) continue;
+      if (c[i] % 2 !== 0) singles++;
+    }
+    return w >= singles && (w - singles) % 2 === 0;
+  }
+  var ORPHANS = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33];
+  function isThirteenOrphans(c) {
+    var pair = 0;
+    for (var i = 0; i < ORPHANS.length; i++) {
+      var n = c[ORPHANS[i]];
+      if (n === 0) return false;
+      if (n === 2) pair++;
+      else if (n !== 1) return false;
+    }
+    return pair === 1;
+  }
+  // 面子递归: c 为去掉赖子后的计数, w 为赖子张数。
+  // 处理最小的一张牌 i: 它只能进刻子, 或进包含 i 的顺子(顺子可从 i-2 起, 低位用赖子补)。
+  function meldsWin(c, w) {
+    var i = 0;
+    while (i < 34 && c[i] === 0) i++;
+    if (i === 34) return w % 3 === 0;
+    var useNat, need;
+    for (useNat = Math.min(3, c[i]); useNat >= 1; useNat--) {
+      need = 3 - useNat;
+      if (need > w) continue;
+      c[i] -= useNat;
+      if (meldsWin(c, w - need)) { c[i] += useNat; return true; }
+      c[i] += useNat;
+    }
+    if (i < 27) {
+      var suit = Math.floor(i / 9), rank = i % 9;
+      for (var start = rank - 2; start <= rank; start++) {
+        if (start < 0 || start > 6) continue;
+        var pos = [suit * 9 + start, suit * 9 + start + 1, suit * 9 + start + 2];
+        var others = pos.filter(function (p) { return p !== i; });
+        for (var mask = 0; mask < 4; mask++) {
+          var wildNeed = 0, ok = true, usedNat = [];
+          others.forEach(function (p, k) {
+            if ((mask >> k) & 1) wildNeed++;
+            else if (c[p] > 0) usedNat.push(p);
+            else ok = false;
+          });
+          if (!ok || wildNeed > w) continue;
+          c[i]--; usedNat.forEach(function (p) { c[p]--; });
+          if (meldsWin(c, w - wildNeed)) {
+            c[i]++; usedNat.forEach(function (p) { c[p]++; });
+            return true;
+          }
+          c[i]++; usedNat.forEach(function (p) { c[p]++; });
+        }
+      }
+    }
+    return false;
+  }
+  function standardWin(c0, wild) {
+    var c = c0.slice();
+    var w = wild >= 0 ? c[wild] : 0;
+    if (wild >= 0) c[wild] = 0;
+    var i;
+    for (i = 0; i < 34; i++) {
+      if (c[i] >= 2) {
+        c[i] -= 2;
+        if (meldsWin(c, w)) return true;
+        c[i] += 2;
+      }
+    }
+    if (w >= 1) {
+      for (i = 0; i < 34; i++) {
+        if (c[i] === 1) {
+          c[i]--;
+          if (meldsWin(c, w - 1)) return true;
+          c[i]++;
+        }
+      }
+    }
+    if (w >= 2 && meldsWin(c, w - 2)) return true;
+    return false;
+  }
+  // 副露组: {id, type: "peng"|"gang"|"angang"}; 碰占 3 张, 杠/暗杠占 4 张
+  function meldCountsOf(melds) {
+    var c = new Array(34).fill(0);
+    (melds || []).forEach(function (m) { c[m.id] += m.type === "peng" ? 3 : 4; });
+    return c;
+  }
+  function meldCountOf(cfg) {
+    return cfg.meldCount != null ? cfg.meldCount : (cfg.melds ? cfg.melds.length : 0);
+  }
+  function isWinning(c, cfg) {
+    // 有副露时手牌张数已定死 (4-k)*3+2, 标准型递归凑满即胡; 七对/十三幺只限全手牌
+    if (meldCountOf(cfg) > 0) return standardWin(c, cfg.wild);
+    if (cfg.thirteen && isThirteenOrphans(c)) return true;
+    if (isSevenPairs(c, cfg.wild)) return true;
+    return standardWin(c, cfg.wild);
+  }
+  // 全部叫口: 枚举可摸牌种; 副露(杠按4张)+手牌合计已有 4 张的不能叫
+  function computeWaits(hand, cfg) {
+    var c = countsOf(hand);
+    var mc = cfg.meldCounts || meldCountsOf(cfg.melds);
+    var res = [];
+    cfg.pool.forEach(function (id) {
+      if (c[id] + mc[id] >= 4) return;
+      c[id]++;
+      if (isWinning(c, cfg)) res.push(id);
+      c[id]--;
+    });
+    return res;
+  }
+  function meldLabel(m, variant) {
+    var verb = m.type === "peng" ? "碰" : m.type === "angang" ? "暗杠" : "杠";
+    return verb + tileName(m.id, variant);
+  }
+
+  /* ---------- 拆解(解释为什么叫这张, 赖子写明当哪张) ----------
+     组 = [{id: 当作的牌, wild: 是否赖子}, ...] */
+  function meldsDecomp(c, w, wildId) {
+    var i = 0;
+    while (i < 34 && c[i] === 0) i++;
+    if (i === 34) {
+      if (w % 3 !== 0) return null;
+      var groups = [];
+      for (var g = 0; g < w / 3; g++) {
+        groups.push([{ id: wildId, wild: true }, { id: wildId, wild: true }, { id: wildId, wild: true }]);
+      }
+      return groups;
+    }
+    var useNat, need, k, rest, group;
+    for (useNat = Math.min(3, c[i]); useNat >= 1; useNat--) {
+      need = 3 - useNat;
+      if (need > w) continue;
+      c[i] -= useNat;
+      rest = meldsDecomp(c, w - need, wildId);
+      c[i] += useNat;
+      if (rest) {
+        group = [];
+        for (k = 0; k < useNat; k++) group.push({ id: i, wild: false });
+        for (k = 0; k < need; k++) group.push({ id: i, wild: true });
+        return [group].concat(rest);
+      }
+    }
+    if (i < 27) {
+      var suit = Math.floor(i / 9), rank = i % 9;
+      // 顺子起点优先 i 本身, 拆解更直观
+      var starts = [rank, rank - 1, rank - 2];
+      for (var s = 0; s < starts.length; s++) {
+        var start = starts[s];
+        if (start < 0 || start > 6) continue;
+        var pos = [suit * 9 + start, suit * 9 + start + 1, suit * 9 + start + 2];
+        var others = pos.filter(function (p) { return p !== i; });
+        for (var mask = 0; mask < 4; mask++) {
+          var wildNeed = 0, ok = true, usedNat = [];
+          others.forEach(function (p, kk) {
+            if ((mask >> kk) & 1) wildNeed++;
+            else if (c[p] > 0) usedNat.push(p);
+            else ok = false;
+          });
+          if (!ok || wildNeed > w) continue;
+          c[i]--; usedNat.forEach(function (p) { c[p]--; });
+          rest = meldsDecomp(c, w - wildNeed, wildId);
+          c[i]++; usedNat.forEach(function (p) { c[p]++; });
+          if (rest) {
+            group = pos.map(function (p) {
+              if (p === i) return { id: p, wild: false };
+              var idx = others.indexOf(p);
+              return { id: p, wild: !!((mask >> idx) & 1) };
+            });
+            return [group].concat(rest);
+          }
+        }
+      }
+    }
+    return null;
+  }
+  function standardDecomp(c0, cfg, waitId) {
+    var c = c0.slice();
+    var w = cfg.wild >= 0 ? c[cfg.wild] : 0;
+    if (cfg.wild >= 0) c[cfg.wild] = 0;
+    // 将牌候选顺序: 摸的这张做将最直观, 其次其它对子, 再单张+赖子, 最后双赖子
+    var pairOptions = [];
+    var order = [];
+    if (waitId !== cfg.wild && c[waitId] >= 2) order.push(waitId);
+    for (var i = 0; i < 34; i++) if (i !== waitId && c[i] >= 2) order.push(i);
+    order.forEach(function (p) {
+      pairOptions.push({ pair: [{ id: p, wild: false }, { id: p, wild: false }], useId: p, useNat: 2, useWild: 0 });
+    });
+    if (w >= 1) {
+      var singles = [];
+      if (waitId !== cfg.wild && c[waitId] === 1) singles.push(waitId);
+      for (var j = 0; j < 34; j++) if (j !== waitId && c[j] === 1) singles.push(j);
+      singles.forEach(function (p) {
+        pairOptions.push({ pair: [{ id: p, wild: false }, { id: p, wild: true }], useId: p, useNat: 1, useWild: 1 });
+      });
+    }
+    if (w >= 2) {
+      pairOptions.push({
+        pair: [{ id: cfg.wild, wild: true }, { id: cfg.wild, wild: true }],
+        useId: -1, useNat: 0, useWild: 2
+      });
+    }
+    for (var k = 0; k < pairOptions.length; k++) {
+      var opt = pairOptions[k];
+      if (opt.useId >= 0) c[opt.useId] -= opt.useNat;
+      var melds = meldsDecomp(c, w - opt.useWild, cfg.wild);
+      if (opt.useId >= 0) c[opt.useId] += opt.useNat;
+      if (melds) return { type: "standard", pair: opt.pair, melds: melds };
+    }
+    return null;
+  }
+  function sevenDecomp(c, cfg) {
+    var groups = [], hasQuad = false, wildLeft = cfg.wild >= 0 ? c[cfg.wild] : 0;
+    for (var i = 0; i < 34; i++) {
+      if (i === cfg.wild || c[i] === 0) continue;
+      if (c[i] === 4) {
+        groups.push([{ id: i }, { id: i }, { id: i }, { id: i }]);
+        hasQuad = true;
+      } else if (c[i] === 3) {
+        groups.push([{ id: i }, { id: i }, { id: i }, { id: i, wild: true }]);
+        wildLeft--; hasQuad = true;
+      } else if (c[i] === 2) {
+        groups.push([{ id: i }, { id: i }]);
+      } else if (c[i] === 1) {
+        groups.push([{ id: i }, { id: i, wild: true }]);
+        wildLeft--;
+      }
+    }
+    while (wildLeft >= 2) {
+      groups.push([{ id: cfg.wild, wild: true }, { id: cfg.wild, wild: true }]);
+      wildLeft -= 2;
+    }
+    return { type: "seven", groups: groups, dragon: hasQuad };
+  }
+  function thirteenDecomp(c) {
+    var pairId = ORPHANS.filter(function (id) { return c[id] === 2; })[0];
+    return { type: "thirteen", pairId: pairId };
+  }
+  function findDecomp(hand, waitId, q) {
+    var cfg = cfgOf(q);
+    var c = countsOf(hand);
+    c[waitId]++;
+    if (cfg.meldCount === 0 && q.kind === "thirteen" && cfg.thirteen && isThirteenOrphans(c)) return thirteenDecomp(c);
+    if (cfg.meldCount === 0 && (q.kind === "seven" || q.kind === "dragon") && isSevenPairs(c, cfg.wild)) return sevenDecomp(c, cfg);
+    var std = standardDecomp(c, cfg, waitId);
+    if (std) return std;
+    if (cfg.meldCount > 0) return null;
+    if (isSevenPairs(c, cfg.wild)) return sevenDecomp(c, cfg);
+    if (cfg.thirteen && isThirteenOrphans(c)) return thirteenDecomp(c);
+    return null;
+  }
+  function cfgOf(q) {
+    var melds = q.melds || [];
+    return {
+      wild: q.wildId, pool: q.pool,
+      thirteen: q.variant === "guangdong" && melds.length === 0,
+      melds: melds, meldCount: melds.length, meldCounts: meldCountsOf(melds)
+    };
+  }
+  // 一组牌的文字: 234万 / 555筒 / 中中中 / 77条; 赖子附注当哪张
+  function groupText(group, q) {
+    var ids = group.map(function (t) { return t.id; });
+    var text;
+    if (ids[0] >= 27) {
+      text = ids.map(function (id) { return HONOR_NAMES[id - 27]; }).join("");
+    } else {
+      text = ids.map(function (id) { return id % 9 + 1; }).join("") +
+        SUIT_NAMES[Math.floor(ids[0] / 9)];
+    }
+    var notes = [];
+    group.forEach(function (t) {
+      if (!t.wild) return;
+      var wildName = "红中";
+      if (t.id === q.wildId) notes.push(wildName + "本身");
+      else notes.push(wildName + "当" + tileNameRaw(t.id));
+    });
+    if (notes.length) text += "（" + notes.join("、") + "）";
+    return text;
+  }
+
+  /* ---------- 求解器自测(已知牌例, 三种玩法) ---------- */
+  function T(suit, rank) { return suit * 9 + rank - 1; }
+  (function selfTest() {
+    var scPool = rangeIds(0, 17); // 万+筒
+    var gdPool = rangeIds(0, 33);
+    var hzPool = rangeIds(0, 26).concat([ZHONG]);
+    var cases = [
+      { // 四川① 23455678万 345筒 77筒 -> 叫 5万、7筒
+        hand: [2,3,4,5,5,6,7,8].map(function (r) { return T(0, r); })
+          .concat([3,4,5,7,7].map(function (r) { return T(1, r); })),
+        cfg: { wild: -1, pool: scPool }, expect: [T(0, 5), T(1, 7)]
+      },
+      { // 四川② 111234567万 456筒 9筒 -> 只叫 9筒
+        hand: [1,1,1,2,3,4,5,6,7].map(function (r) { return T(0, r); })
+          .concat([4,5,6,9].map(function (r) { return T(1, r); })),
+        cfg: { wild: -1, pool: scPool }, expect: [T(1, 9)]
+      },
+      { // 四川③ 七对 11335577万 22449筒 -> 只叫 9筒
+        hand: [1,1,3,3,5,5,7,7].map(function (r) { return T(0, r); })
+          .concat([2,2,4,4,9].map(function (r) { return T(1, r); })),
+        cfg: { wild: -1, pool: scPool }, expect: [T(1, 9)]
+      },
+      { // 广东① 听字牌: 123万 456筒 789条 东东东 中 -> 只叫中
+        hand: [1,2,3].map(function (r) { return T(0, r); })
+          .concat([4,5,6].map(function (r) { return T(1, r); }))
+          .concat([7,8,9].map(function (r) { return T(2, r); }))
+          .concat([27, 27, 27, ZHONG]),
+        cfg: { wild: -1, pool: gdPool, thirteen: true }, expect: [ZHONG]
+      },
+      { // 广东② 十三幺: 13 种幺九字牌各一张 -> 叫全部 13 种
+        hand: ORPHANS.slice(),
+        cfg: { wild: -1, pool: gdPool, thirteen: true }, expect: ORPHANS.slice()
+      },
+      { // 红中: 123万 456筒 789条 55条 7万 红中 -> 叫 5/6/7/8/9万、5条、红中
+        hand: [1,2,3].map(function (r) { return T(0, r); })
+          .concat([4,5,6].map(function (r) { return T(1, r); }))
+          .concat([7,8,9,5,5].map(function (r) { return T(2, r); }))
+          .concat([T(0, 7), ZHONG]),
+        cfg: { wild: ZHONG, pool: hzPool },
+        expect: [T(0, 5), T(0, 6), T(0, 7), T(0, 8), T(0, 9), T(2, 5), ZHONG]
+      },
+      { // 四川碰杠: 碰9筒, 手牌 234万 678万 345筒 7筒 -> 只叫 7筒
+        hand: [2,3,4,6,7,8].map(function (r) { return T(0, r); })
+          .concat([3,4,5,7].map(function (r) { return T(1, r); })),
+        cfg: { wild: -1, pool: scPool, melds: [{ id: T(1, 9), type: "peng" }] },
+        expect: [T(1, 7)]
+      },
+      { // 广东杠中: 杠中占满4张, 手牌 123万 456筒 789条 中 -> 中不能叫, 无叫口
+        hand: [1,2,3].map(function (r) { return T(0, r); })
+          .concat([4,5,6].map(function (r) { return T(1, r); }))
+          .concat([7,8,9].map(function (r) { return T(2, r); }))
+          .concat([ZHONG]),
+        cfg: { wild: -1, pool: gdPool, thirteen: true, melds: [{ id: ZHONG, type: "gang" }] },
+        expect: []
+      },
+      { // 广东三副露: 碰东/碰发/碰9条, 手牌 123万 7条 -> 只叫 7条
+        hand: [1,2,3].map(function (r) { return T(0, r); })
+          .concat([T(2, 7)]),
+        cfg: { wild: -1, pool: gdPool, thirteen: true,
+               melds: [{ id: 27, type: "peng" }, { id: 32, type: "peng" }, { id: T(2, 9), type: "peng" }] },
+        expect: [T(2, 7)]
+      },
+      { // 红中碰杠: 碰5万, 手牌 23筒 678筒 345条 7条 红中 -> 叫 1筒、4筒、7条、红中
+        hand: [2,3,6,7,8].map(function (r) { return T(1, r); })
+          .concat([3,4,5,7].map(function (r) { return T(2, r); }))
+          .concat([ZHONG]),
+        cfg: { wild: ZHONG, pool: hzPool, melds: [{ id: T(0, 5), type: "peng" }] },
+        expect: [T(1, 1), T(1, 4), T(2, 7), ZHONG]
+      },
+      { // 红中四副露单钓: 手牌只剩 3万 -> 叫 3万 和 红中
+        hand: [T(0, 3)],
+        cfg: { wild: ZHONG, pool: hzPool, melds: [
+          { id: T(0, 5), type: "peng" }, { id: T(1, 5), type: "peng" },
+          { id: T(2, 5), type: "gang" }, { id: T(1, 9), type: "peng" }] },
+        expect: [T(0, 3), ZHONG]
+      }
+    ];
+    cases.forEach(function (cs, idx) {
+      var got = computeWaits(cs.hand, cs.cfg);
+      if (setKey(got) !== setKey(cs.expect)) {
+        console.error("[看叫口] 自测失败 #" + (idx + 1),
+          "got", got.map(tileNameRaw), "expect", cs.expect.map(tileNameRaw));
+      }
+    });
+  })();
+
+  /* ============================================================
+     牌面绘制 (中文/CSS, 无图片素材)
+     ============================================================ */
+  var LAYOUTS = {
+    1: [[50,50,"r"]],
+    2: [[50,26,"b"],[50,74,"g"]],
+    3: [[26,22,"b"],[50,50,"r"],[74,78,"g"]],
+    4: [[28,26,"b"],[72,26,"g"],[28,74,"g"],[72,74,"b"]],
+    5: [[26,22,"b"],[74,22,"g"],[50,50,"r"],[26,78,"g"],[74,78,"b"]],
+    6: [[28,18,"g"],[72,18,"g"],[28,50,"r"],[72,50,"r"],[28,82,"r"],[72,82,"r"]],
+    7: [[24,16,"g"],[50,24,"g"],[76,16,"g"],[28,54,"r"],[72,54,"r"],[28,84,"r"],[72,84,"r"]],
+    8: [[28,15,"b"],[72,15,"b"],[28,38,"b"],[72,38,"b"],[28,62,"b"],[72,62,"b"],[28,85,"b"],[72,85,"b"]],
+    9: [[22,17,"b"],[50,17,"b"],[78,17,"b"],[22,50,"r"],[50,50,"r"],[78,50,"r"],[22,83,"g"],[50,83,"g"],[78,83,"g"]]
+  };
+  var STICK_LAYOUTS = {
+    2: [[50,24,"g"],[50,76,"b"]],
+    3: [[50,18,"g"],[30,66,"b"],[70,66,"b"]],
+    4: [[30,24,"g"],[70,24,"b"],[30,76,"b"],[70,76,"g"]],
+    5: [[26,20,"g"],[74,20,"g"],[50,50,"r"],[26,80,"b"],[74,80,"b"]],
+    6: [[28,18,"g"],[72,18,"g"],[28,50,"g"],[72,50,"g"],[28,82,"g"],[72,82,"g"]],
+    7: [[50,15,"r"],[28,48,"g"],[72,48,"g"],[28,72,"g"],[72,72,"g"],[28,92,"g"],[72,92,"g"]],
+    8: [[28,15,"b"],[72,15,"b"],[28,38,"b"],[72,38,"b"],[28,62,"b"],[72,62,"b"],[28,85,"b"],[72,85,"b"]],
+    9: [[22,17,"g"],[50,17,"g"],[78,17,"g"],[22,50,"b"],[50,50,"b"],[78,50,"b"],[22,83,"r"],[50,83,"r"],[78,83,"r"]]
+  };
+  function faceHTML(id) {
+    if (id >= 27) { // 字牌
+      var ch = HONOR_NAMES[id - 27];
+      if (id === 33) { // 白板: 蓝框
+        return '<span class="face"><span class="bai-box"><span class="glyph honor">白</span></span></span>';
+      }
+      var cls = id === ZHONG ? "glyph honor zhong" : id === 32 ? "glyph honor fa" : "glyph honor";
+      return '<span class="face"><span class="' + cls + '">' + ch + "</span></span>";
+    }
+    var suit = Math.floor(id / 9), n = id % 9 + 1;
+    if (suit === 0) {
+      return '<span class="face"><span class="glyph num">' + NUM[n - 1] + '</span>' +
+             '<span class="glyph wan">萬</span></span>';
+    }
+    if (suit === 1) {
+      var dots = LAYOUTS[n].map(function (p) {
+        var c2 = n === 1 ? "pip big-pip r" : "pip " + p[2];
+        return '<span class="' + c2 + '" style="left:' + p[0] + '%;top:' + p[1] + '%"></span>';
+      }).join("");
+      return '<span class="face"><span class="pips">' + dots + '</span></span>';
+    }
+    if (n === 1) {
+      return '<span class="face"><span class="sticks"><span class="stick solo g" style="left:50%;top:50%"></span></span></span>';
+    }
+    var sticks = STICK_LAYOUTS[n].map(function (p) {
+      return '<span class="stick ' + p[2] + '" style="left:' + p[0] + '%;top:' + p[1] + '%"></span>';
+    }).join("");
+    return '<span class="face"><span class="sticks">' + sticks + '</span></span>';
+  }
+  function tileEl(id, cls, variant) {
+    var d = document.createElement("div");
+    var isWild = variant === "hongzhong" && id === ZHONG;
+    d.className = "tile" + (cls ? " " + cls : "") + (isWild ? " wild" : "");
+    if (isWild) d.setAttribute("data-badge", "赖");
+    d.innerHTML = faceHTML(id);
+    return d;
+  }
+
+  /* ============================================================
+     出题: 先构造 14 张胡牌, 去掉一张得 13 张听牌手牌,
+     再用求解器算全部叫口并按难度筛选。
+     赖子玩法叫口天然偏多(两张赖子甚至张张能胡),
+     所以按叫口数递进筛选: 前期 2-3 种, 后期 6-7 种。
+     ============================================================ */
+  function shuffle(arr) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  // 构造标准型胡牌的手牌部分: 将 + groups 组面子 (全手牌 4 组, 碰杠版 4-副露组)
+  // baseCounts 为副露已占用张数, 保证合计每种 <= 4 张
+  function buildStandardTiles(pairPool, seqSuits, tripletPool, tripletP, groups, baseCounts) {
+    var c = baseCounts ? baseCounts.slice() : new Array(34).fill(0), tiles = [];
+    function add(id) { c[id]++; tiles.push(id); }
+    var pairId = pick(pairPool);
+    if (c[pairId] > 2) return null;
+    add(pairId); add(pairId);
+    for (var m = 0; m < (groups == null ? 4 : groups); m++) {
+      if (Math.random() < tripletP) {
+        var id = pick(tripletPool);
+        if (c[id] > 1) return null; // 保证每种牌 <= 4 张
+        add(id); add(id); add(id);
+      } else {
+        var suit = pick(seqSuits), r = Math.floor(Math.random() * 7);
+        for (var k = 0; k < 3; k++) {
+          var sid = suit * 9 + r + k;
+          if (c[sid] >= 4) return null;
+          add(sid);
+        }
+      }
+    }
+    return tiles;
+  }
+  function buildSevenTiles(types) {
+    var shuffled = shuffle(types.slice());
+    var tiles = [], dragon = Math.random() < 0.35;
+    if (dragon) { // 龙七对: 一组四张算两对 + 五对
+      for (var i = 0; i < 4; i++) tiles.push(shuffled[0]);
+      for (var j = 1; j <= 5; j++) tiles.push(shuffled[j], shuffled[j]);
+    } else {
+      for (var k = 0; k < 7; k++) tiles.push(shuffled[k], shuffled[k]);
+    }
+    return { tiles: tiles, kind: dragon ? "dragon" : "seven" };
+  }
+  // 去掉一张得 13 张听牌; avoidId 的牌尽量留在手里(赖子题要有赖子)
+  function removeOneTile(tiles, avoidId) {
+    var idxs = tiles.map(function (t, i) { return i; })
+      .filter(function (i) { return tiles[i] !== avoidId; });
+    var idx = pick(idxs.length ? idxs : tiles.map(function (t, i) { return i; }));
+    var hand = tiles.slice();
+    hand.splice(idx, 1);
+    return hand;
+  }
+  // 把 1-2 张牌换成赖子(赖子当被换掉的那张, 仍是胡牌)
+  function injectWild(tiles, wildId, fixedN) {
+    var out = tiles.slice();
+    var wildN = fixedN != null ? fixedN : (Math.random() < 0.62 ? 1 : 2);
+    var idxs = shuffle(out.map(function (t, i) { return i; })).slice(0, wildN);
+    idxs.forEach(function (i) { out[i] = wildId; });
+    return out;
+  }
+  function suitPool(suits) {
+    var out = [];
+    suits.forEach(function (s) { for (var r = 0; r < 9; r++) out.push(s * 9 + r); });
+    return out;
+  }
+
+  function genSichuanStandard() {
+    var missing = Math.floor(Math.random() * 3);
+    var suits = [0, 1, 2].filter(function (s) { return s !== missing; });
+    var pool = suitPool(suits);
+    var tiles = buildStandardTiles(pool, suits, pool, 0.32);
+    if (!tiles) return null;
+    return { variant: "sichuan", hand: removeOneTile(tiles, -1), missing: missing, pool: pool, wildId: -1, kind: "standard" };
+  }
+  function genSichuanSeven() {
+    var missing = Math.floor(Math.random() * 3);
+    var suits = [0, 1, 2].filter(function (s) { return s !== missing; });
+    var pool = suitPool(suits);
+    var built = buildSevenTiles(pool);
+    return { variant: "sichuan", hand: removeOneTile(built.tiles, -1), missing: missing, pool: pool, wildId: -1, kind: built.kind };
+  }
+  function genGuangdongStandard() {
+    var pool = rangeIds(0, 33);
+    var tiles = buildStandardTiles(pool, [0, 1, 2], pool, 0.45);
+    if (!tiles) return null;
+    return { variant: "guangdong", hand: removeOneTile(tiles, -1), missing: null, pool: pool, wildId: -1, kind: "standard" };
+  }
+  function genGuangdongSeven() {
+    var pool = rangeIds(0, 33);
+    var built = buildSevenTiles(pool);
+    return { variant: "guangdong", hand: removeOneTile(built.tiles, -1), missing: null, pool: pool, wildId: -1, kind: built.kind };
+  }
+  function genGuangdongThirteen() {
+    // 13 种幺九字牌各一张: 摸任何一种都成十三幺, 13 个叫口
+    return {
+      variant: "guangdong", hand: ORPHANS.slice(), missing: null,
+      pool: rangeIds(0, 33), wildId: -1, kind: "thirteen"
+    };
+  }
+  function genHongzhongStandard() {
+    var pool = rangeIds(0, 26);
+    var tiles = buildStandardTiles(pool, [0, 1, 2], pool, 0.32);
+    if (!tiles) return null;
+    tiles = injectWild(tiles, ZHONG);
+    return {
+      variant: "hongzhong", hand: removeOneTile(tiles, ZHONG), missing: null,
+      pool: pool.concat([ZHONG]), wildId: ZHONG, kind: "standard"
+    };
+  }
+  function genHongzhongSeven() {
+    var pool = rangeIds(0, 26);
+    var built = buildSevenTiles(pool);
+    var tiles = injectWild(built.tiles, ZHONG);
+    return {
+      variant: "hongzhong", hand: removeOneTile(tiles, ZHONG), missing: null,
+      pool: pool.concat([ZHONG]), wildId: ZHONG, kind: built.kind
+    };
+  }
+
+  /* ---------- 碰杠版出题: 1-4 组副露(只碰/杠刻子, 红中不碰杠) + 剩余手牌 ---------- */
+  function genMeldQuestion(variant, meldCount) {
+    var missing = null, suits = [0, 1, 2], pool, seqSuits = [0, 1, 2], tripletPool, wildId = -1;
+    if (variant === "sichuan") {
+      missing = Math.floor(Math.random() * 3);
+      suits = [0, 1, 2].filter(function (x) { return x !== missing; });
+      pool = suitPool(suits); seqSuits = suits; tripletPool = pool;
+    } else if (variant === "guangdong") {
+      pool = rangeIds(0, 33); tripletPool = pool; // 字牌可碰/杠
+    } else { // hongzhong: 红中是赖子, 不能碰/杠, 只能留在手牌
+      pool = rangeIds(0, 26); tripletPool = pool; wildId = ZHONG;
+    }
+    // 选副露: 不同牌种, 杠至多 2 组(牌面排得下), 暗杠与明杠随机
+    var ids = shuffle(tripletPool.slice()).slice(0, meldCount);
+    var gangLeft = 2;
+    var melds = ids.map(function (id) {
+      var type = "peng";
+      if (gangLeft > 0 && Math.random() < 0.38) {
+        type = Math.random() < 0.4 ? "angang" : "gang";
+        gangLeft--;
+      }
+      return { id: id, type: type };
+    });
+    var baseCounts = meldCountsOf(melds);
+    var tiles = buildStandardTiles(tripletPool, seqSuits, tripletPool, 0.4, 4 - meldCount, baseCounts);
+    if (!tiles) return null;
+    if (wildId >= 0 && meldCount < 4) {
+      // 副露越多手牌越少, 赖子至多 1 张, 免得张张能胡; 四副露单钓不放赖子(摸红中本身算叫)
+      tiles = injectWild(tiles, wildId, meldCount >= 3 ? 1 : (Math.random() < 0.62 ? 1 : 2));
+    }
+    return {
+      variant: variant, form: "meld", melds: melds,
+      hand: removeOneTile(tiles, wildId), missing: missing,
+      pool: wildId >= 0 ? pool.concat([wildId]) : pool,
+      wildId: wildId, kind: "standard"
+    };
+  }
+
+  function validateQuestion(q) {
+    if (!q) return null;
+    q.melds = q.melds || [];
+    q.form = q.melds.length ? "meld" : "full";
+    if (q.hand.length !== 13 - 3 * q.melds.length) return null;
+    if (q.melds.length && q.kind !== "standard") return null; // 七对/十三幺只限全手牌
+    var c = countsOf(q.hand);
+    var mc = meldCountsOf(q.melds);
+    var total = c.map(function (n, idx) { return n + mc[idx]; });
+    for (var j = 0; j < 34; j++) if (total[j] > 4) return null;
+    for (var i = 0; i < q.hand.length; i++) {
+      if (q.pool.indexOf(q.hand[i]) < 0) return null; // 符合牌池/定缺
+    }
+    for (var mi = 0; mi < q.melds.length; mi++) {
+      var meld = q.melds[mi];
+      if (meld.id === q.wildId) return null; // 赖子不能碰/杠
+      if (q.pool.indexOf(meld.id) < 0) return null;
+      if (["peng", "gang", "angang"].indexOf(meld.type) < 0) return null;
+    }
+    if (q.missing !== null) {
+      for (var r = 0; r < 9; r++) if (total[q.missing * 9 + r] !== 0) return null;
+    }
+    q.handCounts = c;
+    q.counts = total; // 干扰项/叫口都按副露+手牌合计张数判断
+    q.waits = computeWaits(q.hand, cfgOf(q));
+    if (q.waits.length === 0) return null; // 构造保证听牌, 双保险
+    q.tripletTypes = c.filter(function (n) { return n >= 3; }).length;
+    q.honorCount = q.hand.filter(function (t) { return t >= 27; }).length +
+      q.melds.filter(function (m) { return m.id >= 27; }).length;
+    q.honorWait = q.waits.some(function (t) { return t >= 27; });
+    q.wildCount = q.wildId >= 0 ? c[q.wildId] : 0;
+    // 每组(赖子/一门/字牌)张数别太夸张, 保证牌面排得下看得清
+    var groups = handGroupSizes(q);
+    if (Math.max.apply(null, groups) > 10) return null;
+    if (q.form === "full" && q.variant === "sichuan" && Math.min.apply(null, groups) < 3) return null;
+    q.hand.sort(function (a, b) { return a - b; });
+    return q;
+  }
+  function handGroupSizes(q) {
+    var sizes = [];
+    var rest = q.hand;
+    if (q.wildId >= 0) {
+      var wilds = rest.filter(function (t) { return t === q.wildId; });
+      if (wilds.length) sizes.push(wilds.length);
+      rest = rest.filter(function (t) { return t !== q.wildId; });
+    }
+    for (var s = 0; s < 3; s++) {
+      var n = rest.filter(function (t) { return t < 27 && Math.floor(t / 9) === s; }).length;
+      if (n) sizes.push(n);
+    }
+    var honors = rest.filter(function (t) { return t >= 27; }).length;
+    if (honors) sizes.push(honors);
+    return sizes;
+  }
+
+  // 10 题难度递进(按玩法)
+  function specsFor(variant) {
+    function waitsIn(lo, hi) {
+      return function (q) { return q.waits.length >= lo && q.waits.length <= hi; };
+    }
+    function and() {
+      var fns = Array.prototype.slice.call(arguments);
+      return function (q) { return fns.every(function (f) { return f(q); }); };
+    }
+    if (variant === "sichuan") {
+      return [
+        { gen: genSichuanStandard, test: and(waitsIn(1, 1), function (q) { return q.tripletTypes <= 1; }) },
+        { gen: genSichuanStandard, test: and(waitsIn(1, 1), function (q) { return q.tripletTypes <= 2; }) },
+        { gen: genSichuanStandard, test: waitsIn(1, 1) },
+        { gen: genSichuanStandard, test: waitsIn(2, 2) },
+        { gen: genSichuanStandard, test: waitsIn(2, 2) },
+        { gen: genSichuanStandard, test: waitsIn(2, 2) },
+        { gen: genSichuanStandard, test: waitsIn(3, 3) },
+        { gen: genSichuanSeven,    test: waitsIn(1, 2) },
+        { gen: genSichuanStandard, test: waitsIn(3, 3) },
+        { gen: genSichuanStandard, test: waitsIn(4, 5) }
+      ];
+    }
+    if (variant === "guangdong") {
+      var honorWait = function (q) { return q.honorWait; };
+      var hasHonor = function (q) { return q.honorCount >= 1; };
+      return [
+        { gen: genGuangdongStandard, test: and(waitsIn(1, 1), hasHonor) },
+        { gen: genGuangdongStandard, test: and(waitsIn(1, 2), honorWait) },
+        { gen: genGuangdongStandard, test: waitsIn(2, 2) },
+        { gen: genGuangdongStandard, test: and(waitsIn(2, 2), honorWait) },
+        { gen: genGuangdongStandard, test: waitsIn(2, 3) },
+        { gen: genGuangdongStandard, test: waitsIn(3, 3) },
+        { gen: genGuangdongSeven,    test: waitsIn(1, 2) },
+        { gen: genGuangdongStandard, test: and(waitsIn(3, 4), honorWait) },
+        { gen: genGuangdongStandard, test: waitsIn(4, 5) },
+        { gen: genGuangdongThirteen, test: waitsIn(13, 13) }
+      ];
+    }
+    // 红中赖子玩法: 叫口数递进, 每题都要有赖子在手
+    var genStd = genHongzhongStandard;
+    var genSeven = genHongzhongSeven;
+    var hasWild = function (q) { return q.wildCount >= 1 && q.wildCount <= 2; };
+    return [
+      { gen: genStd,   test: and(waitsIn(2, 3), hasWild) },
+      { gen: genStd,   test: and(waitsIn(3, 3), hasWild) },
+      { gen: genStd,   test: and(waitsIn(3, 4), hasWild) },
+      { gen: genStd,   test: and(waitsIn(4, 4), hasWild) },
+      { gen: genStd,   test: and(waitsIn(4, 5), hasWild) },
+      { gen: genStd,   test: and(waitsIn(5, 5), hasWild) },
+      { gen: genSeven, test: and(waitsIn(3, 6), hasWild) },
+      { gen: genStd,   test: and(waitsIn(5, 6), hasWild) },
+      { gen: genStd,   test: and(waitsIn(6, 7), hasWild) },
+      { gen: genStd,   test: and(waitsIn(7, 7), hasWild) }
+    ];
+  }
+  // 碰杠版 10 题: 副露组数混合递进, 不每题都四副露单钓
+  function meldSpecsFor(variant) {
+    function waitsIn(lo, hi) {
+      return function (q) { return q.waits.length >= lo && q.waits.length <= hi; };
+    }
+    function and() {
+      var fns = Array.prototype.slice.call(arguments);
+      return function (q) { return fns.every(function (f) { return f(q); }); };
+    }
+    var plan = [1, 2, 1, 2, 3, 2, 3, 4, 3, 2];
+    return plan.map(function (k, idx) {
+      var test;
+      if (variant === "hongzhong") {
+        var hasWild = function (q) { return q.wildCount >= 1 && q.wildCount <= 2; };
+        if (k === 4) test = waitsIn(2, 2); // 单钓: 摸本张或红中
+        else if (k === 3) test = and(waitsIn(2, 4), hasWild);
+        else if (k === 2) test = and(waitsIn(2, 5), hasWild);
+        else test = and(waitsIn(idx < 3 ? 2 : 3, 6), hasWild);
+      } else {
+        var hasHonor = function (q) { return q.honorCount >= 1; };
+        if (k === 4) test = waitsIn(1, 1); // 单钓将
+        else if (k === 3) test = waitsIn(1, 2);
+        else if (k === 2) test = variant === "guangdong" && idx % 2 === 1
+          ? and(waitsIn(1, 3), hasHonor) : waitsIn(1, 3);
+        else test = idx < 3 ? waitsIn(1, 2) : waitsIn(2, 3);
+        if (variant === "guangdong" && k === 1 && idx === 0) test = and(waitsIn(1, 2), hasHonor);
+      }
+      return {
+        gen: function () { return genMeldQuestion(variant, k); },
+        test: test
+      };
+    });
+  }
+  function generateQuestion(spec) {
+    var attempt, q;
+    for (attempt = 0; attempt < 8000; attempt++) {
+      q = validateQuestion(spec.gen());
+      if (q && spec.test(q)) return q;
+    }
+    // 兜底放宽(实际几乎不会走到): 任意叫口数不超过 8 的听牌手牌
+    for (attempt = 0; attempt < 8000; attempt++) {
+      q = validateQuestion(spec.gen());
+      if (q && q.waits.length <= 8) return q;
+    }
+    return validateQuestion(spec.gen());
+  }
+
+  /* ---------- 干扰项: 漏听 / 多听 / 相邻错位, 校验不等于正确集合 ---------- */
+  function makeOptions(q) {
+    var correct = q.waits.slice().sort(function (a, b) { return a - b; });
+    var seen = {};
+    seen[setKey(correct)] = true;
+    var pool = [];
+    function plausible(id) {
+      // 只能是该玩法牌池里的牌, 且手里不足 4 张(否则不可能是叫口)
+      return q.pool.indexOf(id) >= 0 && q.counts[id] < 4;
+    }
+    function addCandidate(ids) {
+      var uniq = [];
+      ids.forEach(function (id) { if (uniq.indexOf(id) < 0) uniq.push(id); });
+      if (uniq.length === 0 || uniq.length > 14) return;
+      if (!uniq.every(plausible)) return;
+      var key = setKey(uniq);
+      if (seen[key]) return;
+      seen[key] = true;
+      pool.push(uniq.slice().sort(function (a, b) { return a - b; }));
+    }
+    function neighbours(id) {
+      var out = [];
+      if (id === q.wildId) {
+        // 赖子的错位替代: 手牌附近的数牌
+        q.hand.forEach(function (t) {
+          if (t < 27 && t !== q.wildId) out.push(t);
+        });
+        return out;
+      }
+      if (id >= 27) { // 字牌: 其它字牌
+        q.pool.forEach(function (p) { if (p >= 27 && p !== id) out.push(p); });
+        return out;
+      }
+      var suit = Math.floor(id / 9), rank = id % 9 + 1;
+      [-2, -1, 1, 2].forEach(function (d) {
+        var r = rank + d;
+        if (r >= 1 && r <= 9) out.push(suit * 9 + r - 1);
+      });
+      [0, 1, 2].forEach(function (s) { // 同点异色
+        if (s !== suit) out.push(s * 9 + rank - 1);
+      });
+      if (q.wildId >= 0) out.push(q.wildId);
+      return out;
+    }
+    correct.forEach(function (w, i) {
+      var rest = correct.filter(function (_, j) { return j !== i; });
+      addCandidate(rest);                                   // 漏听一张
+      addCandidate([w]);                                    // 只报一张
+      neighbours(w).forEach(function (nb) {
+        addCandidate(correct.concat([nb]));                 // 多听一张
+        addCandidate(rest.concat([nb]));                    // 相邻错位替换
+        addCandidate([nb]);                                 // 相邻单张
+      });
+    });
+    // 兜底: 牌池里的随机牌
+    var guard = 0;
+    while (pool.length < 6 && guard++ < 200) {
+      addCandidate([pick(q.pool)]);
+    }
+    // 挑选: 优先同张数(错位) / 少一张(漏听) / 多一张(多听) 各一个, 保持迷惑性
+    shuffle(pool);
+    function overlap(ids) {
+      return ids.filter(function (id) { return correct.indexOf(id) >= 0; }).length;
+    }
+    pool.sort(function (a, b) {
+      var pa = Math.abs(a.length - correct.length) * 2 - overlap(a);
+      var pb = Math.abs(b.length - correct.length) * 2 - overlap(b);
+      return pa - pb;
+    });
+    var chosen = [];
+    function takeWhere(pred) {
+      for (var i = 0; i < pool.length; i++) {
+        if (chosen.indexOf(pool[i]) < 0 && pred(pool[i])) { chosen.push(pool[i]); return; }
+      }
+    }
+    takeWhere(function (ids) { return ids.length === correct.length; });
+    takeWhere(function (ids) { return ids.length === correct.length - 1; });
+    takeWhere(function (ids) { return ids.length === correct.length + 1; });
+    for (var i = 0; i < pool.length && chosen.length < 3; i++) {
+      if (chosen.indexOf(pool[i]) < 0) chosen.push(pool[i]);
+    }
+    var options = shuffle(chosen.concat([correct]));
+    return { options: options, correctIndex: options.indexOf(correct) };
+  }
+
+  /* ============================================================
+     DOM
+     ============================================================ */
+  function $(id) { return document.getElementById(id); }
+  var handEl = $("hand"), tableEl = $("table"), bannerEl = $("banner"),
+      optionsEl = $("options"), explainWrap = $("explainWrap"),
+      resultLine = $("resultLine"), diffLine = $("diffLine"), decompList = $("decompList"),
+      nextBtn = $("nextBtn"),
+      scoreEl = $("scoreValue"), bestSubEl = $("bestSub"),
+      streakEl = $("streakValue"), correctSubEl = $("correctSub"),
+      qValueEl = $("qValue"), modeSubEl = $("modeSub"),
+      timerFillEl = $("timerFill"), timerTextEl = $("timerText"),
+      missingBadge = $("missingBadge"), modeChip = $("modeChip"), meldAreaEl = $("meldArea"), promptTextEl = $("promptText"),
+      pauseBtn = $("pauseBtn"), restartBtn = $("restartBtn"), soundBtn = $("soundBtn"),
+      fxCanvas = $("fx"), floatersEl = $("floaters");
+
+  /* ============================================================
+     模式与状态
+     ============================================================ */
+  // X 帖子内嵌入模式(?embed=x / #x,标记由 head 里的脚本打好)
+  var EMBED_X = document.documentElement.classList.contains("embed-x");
+  var MODES = {
+    stopwatch:  { label: "读秒模式", chip: "读秒", limitMs: null, startLabel: "开 始 读 秒" },
+    challenge7: { label: "7秒挑战",  chip: "7秒挑战", limitMs: 7000, startLabel: "开 始 挑 战" },
+    challenge3: { label: "3秒极限",  chip: "3秒极限", limitMs: 3000, startLabel: "开 始 挑 战" }
+  };
+  var TOTAL_Q = 10;
+  var selectedMode = "stopwatch";
+  var mode = "stopwatch";
+  var selectedVariant = "sichuan";
+  var variant = "sichuan";
+  var FORMS = {
+    full:  { label: "全手牌", short: "全手牌" },
+    meld:  { label: "碰杠版", short: "碰杠版" },
+    mixed: { label: "随机混合", short: "混合" }
+  };
+  var selectedForm = "mixed";
+  var form = "mixed";
+  var phase = "start"; // start | question | explain | paused | over
+  var pausedFrom = null;
+  var questions = [], qIndex = 0, current = null, currentOptions = null;
+  var results = []; // 每题结果: true 答对 / false 答错或超时 / undefined 未答
+  var score = 0, streak = 0, maxStreak = 0, correctCount = 0;
+  var totalElapsedMs = 0, fastestCorrectMs = null;
+  var elapsedMs = 0;        // 本题已用时间(只在 question 阶段累积)
+  var bestMap = {}; // key: 玩法_形式_模式, 本次打开期间的最高分
+  function bestKey(v, m, f) { return v + "_" + (f || form) + "_" + m; }
+  function getBest(v, m, f) { return bestMap[bestKey(v, m, f)] || 0; }
+  var bestAtStart = 0;
+  var soundOn = true;
+  var lastTickSecond = null;
+
+  function fmtSec(ms) { return (ms / 1000).toFixed(2); }
+
+  /* ============================================================
+     音频 (WebAudio 合成, 无外部素材)
+     ============================================================ */
+  var actx = null, masterGain = null, bgmTimer = null, bgmStep = 0;
+  function ensureAudio() {
+    if (!actx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      actx = new AC();
+      masterGain = actx.createGain();
+      masterGain.gain.value = 0.9;
+      masterGain.connect(actx.destination);
+    }
+    if (actx.state === "suspended") actx.resume();
+    return true;
+  }
+  function tone(freq, dur, type, vol, delay, slideTo) {
+    if (!soundOn || !actx) return;
+    var t0 = actx.currentTime + (delay || 0);
+    var osc = actx.createOscillator(), g = actx.createGain();
+    osc.type = type || "sine";
+    osc.frequency.setValueAtTime(freq, t0);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(vol || 0.18, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g); g.connect(masterGain);
+    osc.start(t0); osc.stop(t0 + dur + 0.05);
+  }
+  function noiseBurst(dur, vol, delay) {
+    if (!soundOn || !actx) return;
+    var t0 = actx.currentTime + (delay || 0);
+    var len = Math.floor(actx.sampleRate * dur);
+    var buf = actx.createBuffer(1, len, actx.sampleRate);
+    var data = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    var src = actx.createBufferSource(); src.buffer = buf;
+    var f = actx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 2400; f.Q.value = 0.8;
+    var g = actx.createGain(); g.gain.value = vol;
+    src.connect(f); f.connect(g); g.connect(masterGain);
+    src.start(t0);
+  }
+  var PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
+  var sfx = {
+    correct: function (s) {
+      var base = PENTA[Math.min(Math.max(s - 1, 0), PENTA.length - 1)];
+      tone(base, 0.16, "triangle", 0.2);
+      tone(base * 1.5, 0.22, "triangle", 0.18, 0.06);
+      if (s >= 3) tone(base * 2, 0.26, "sine", 0.16, 0.12);
+      noiseBurst(0.06, 0.09);
+    },
+    wrong: function () { tone(196, 0.2, "square", 0.06, 0, 147); noiseBurst(0.08, 0.06); },
+    tick: function () { tone(1174.66, 0.06, "sine", 0.1); },
+    deal: function () { noiseBurst(0.05, 0.07); tone(740, 0.06, "triangle", 0.07); },
+    start: function () {
+      [392, 523.25, 659.25].forEach(function (f, i) { tone(f, 0.22, "triangle", 0.16, i * 0.08); });
+    },
+    over: function () {
+      [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { tone(f, 0.34, "triangle", 0.18, i * 0.11); });
+    },
+    select: function () { tone(880, 0.07, "triangle", 0.1); }
+  };
+  var BGM_NOTES = [261.63, 329.63, 392, 440, 392, 329.63, 293.66, 329.63,
+                   261.63, 329.63, 392, 523.25, 440, 392, 329.63, 293.66];
+  function startBgm() {
+    stopBgm();
+    if (!soundOn) return;
+    bgmTimer = setInterval(function () {
+      if ((phase !== "question" && phase !== "explain") || !soundOn || !actx) return;
+      var n = BGM_NOTES[bgmStep % BGM_NOTES.length];
+      tone(n, 0.5, "sine", 0.04);
+      if (bgmStep % 4 === 0) tone(n / 2, 0.9, "sine", 0.03);
+      bgmStep++;
+    }, 430);
+  }
+  function stopBgm() { if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; } }
+  function buzz(pattern) {
+    if (navigator.vibrate) { try { navigator.vibrate(pattern); } catch (e) {} }
+  }
+
+  /* ============================================================
+     粒子 / 飘分 / 横幅
+     ============================================================ */
+  var fxCtx = fxCanvas.getContext("2d");
+  var particles = [];
+  var PARTICLE_COLORS = ["#ffd75e", "#ff8a70", "#7fd4a8", "#fff3d6", "#7fb8ff"];
+  function sizeFx() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    fxCanvas.width = Math.round(window.innerWidth * dpr);
+    fxCanvas.height = Math.round(window.innerHeight * dpr);
+    fxCanvas.style.width = window.innerWidth + "px";
+    fxCanvas.style.height = window.innerHeight + "px";
+    fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function burst(x, y, count, power) {
+    for (var i = 0; i < count; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var sp = (0.6 + Math.random() * 2.6) * (power || 1);
+      particles.push({
+        x: x, y: y,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.7,
+        size: 3 + Math.random() * 6,
+        rot: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.35,
+        life: 1, decay: 0.015 + Math.random() * 0.02,
+        color: pick(PARTICLE_COLORS),
+        rect: Math.random() < 0.55
+      });
+    }
+    if (particles.length > 420) particles.splice(0, particles.length - 420);
+  }
+  function stepParticles() {
+    fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    if (!particles.length) return;
+    particles = particles.filter(function (p) { return p.life > 0; });
+    particles.forEach(function (p) {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.13; p.vx *= 0.985;
+      p.rot += p.vr; p.life -= p.decay;
+      fxCtx.save();
+      fxCtx.globalAlpha = Math.max(p.life, 0);
+      fxCtx.translate(p.x, p.y); fxCtx.rotate(p.rot);
+      fxCtx.fillStyle = p.color;
+      if (p.rect) fxCtx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.66);
+      else { fxCtx.beginPath(); fxCtx.arc(0, 0, p.size / 2, 0, Math.PI * 2); fxCtx.fill(); }
+      fxCtx.restore();
+    });
+  }
+  function floater(x, y, text, cls) {
+    var el = document.createElement("div");
+    el.className = "floater" + (cls ? " " + cls : "");
+    el.textContent = text;
+    el.style.left = x + "px"; el.style.top = y + "px";
+    floatersEl.appendChild(el);
+    setTimeout(function () { el.remove(); }, 950);
+  }
+  function showBanner(text) {
+    bannerEl.textContent = text;
+    bannerEl.classList.remove("show");
+    void bannerEl.offsetWidth;
+    bannerEl.classList.add("show");
+  }
+  function shakeTable() {
+    tableEl.classList.remove("shake");
+    void tableEl.offsetWidth;
+    tableEl.classList.add("shake");
+  }
+
+  /* ============================================================
+     渲染
+     ============================================================ */
+  function renderHud() {
+    // 只在对局中更新最高分, 开始界面切换玩法/形式时别把上一局分数串过去
+    if (phase !== "start" && score > getBest(variant, mode)) bestMap[bestKey(variant, mode)] = score;
+    scoreEl.textContent = score;
+    bestSubEl.textContent = "最高 " + getBest(variant, mode);
+    streakEl.textContent = "×" + streak;
+    correctSubEl.textContent = "答对 " + correctCount + " 题";
+    qValueEl.textContent = (phase === "start" ? "–" : Math.min(qIndex + 1, TOTAL_Q)) + "/" + TOTAL_Q;
+    modeSubEl.textContent = VARIANTS[variant].short + " · " + FORMS[form].short + " · " + MODES[mode].label;
+    pauseBtn.disabled = !(phase === "question" || phase === "explain");
+    restartBtn.disabled = phase === "start";
+  }
+  function renderTimer() {
+    var limit = MODES[mode].limitMs;
+    if (limit === null) { // 读秒: 向上走, 进度条以 7 秒(平均水平)为满格参考
+      timerTextEl.innerHTML = fmtSec(elapsedMs) + "<small>秒</small>";
+      timerFillEl.style.transform = "scaleX(" + Math.min(elapsedMs / 7000, 1) + ")";
+      timerFillEl.classList.remove("danger");
+      timerFillEl.classList.toggle("over", elapsedMs > 7000);
+      timerTextEl.classList.remove("danger");
+    } else { // 挑战: 倒计时
+      var remaining = Math.max(limit - elapsedMs, 0);
+      timerTextEl.innerHTML = fmtSec(remaining) + "<small>秒</small>";
+      timerFillEl.style.transform = "scaleX(" + (remaining / limit) + ")";
+      timerFillEl.classList.remove("over");
+      var danger = phase === "question" && remaining <= Math.min(2000, limit * 0.4);
+      timerFillEl.classList.toggle("danger", danger);
+      timerTextEl.classList.toggle("danger", danger);
+    }
+  }
+  // 手牌分组: 赖子排最左, 然后万/筒/条/字牌各一组, 再拼成两行
+  function handGroups(q) {
+    var groups = [], rest = q.hand.slice().sort(function (a, b) { return a - b; });
+    if (q.wildId >= 0) {
+      var wilds = rest.filter(function (t) { return t === q.wildId; });
+      if (wilds.length) groups.push(wilds);
+      rest = rest.filter(function (t) { return t !== q.wildId; });
+    }
+    for (var s = 0; s < 3; s++) {
+      var suitTiles = rest.filter(function (t) { return t < 27 && Math.floor(t / 9) === s; });
+      if (suitTiles.length) groups.push(suitTiles);
+    }
+    var honors = rest.filter(function (t) { return t >= 27; });
+    if (honors.length) groups.push(honors);
+    return groups;
+  }
+  function renderMelds(q) {
+    meldAreaEl.innerHTML = "";
+    var melds = q.melds || [];
+    meldAreaEl.classList.toggle("hidden", melds.length === 0);
+    if (!melds.length) return;
+    var totalTiles = melds.reduce(function (a, m) { return a + (m.type === "peng" ? 3 : 4); }, 0);
+    var innerW = tableEl.clientWidth - (EMBED_X ? 16 : 28);
+    // 一行排下全部副露: 扣掉组间距与内边距后均分(嵌入小窗再压一档高度)
+    var tileW = Math.max(19, Math.min(EMBED_X ? (window.innerHeight <= 560 ? 25 : 27) : 36,
+      Math.floor((innerW - melds.length * 16 - (totalTiles - melds.length) * 2.5) / totalTiles)));
+    var dealIdx = 0;
+    melds.forEach(function (m) {
+      var group = document.createElement("div");
+      group.className = "meld-group";
+      var label = document.createElement("div");
+      label.className = "meld-label" + (m.type === "peng" ? "" : " gang");
+      label.textContent = meldLabel(m, q.variant);
+      group.appendChild(label);
+      var tilesRow = document.createElement("div");
+      tilesRow.className = "meld-tiles";
+      var n = m.type === "peng" ? 3 : 4;
+      for (var i = 0; i < n; i++) {
+        var t;
+        if (m.type === "angang" && (i === 0 || i === n - 1)) {
+          t = document.createElement("div");
+          t.className = "tile back";
+        } else {
+          t = tileEl(m.id, "", q.variant);
+        }
+        t.style.setProperty("--tw", tileW + "px");
+        t.style.animationDelay = (dealIdx * 26) + "ms";
+        dealIdx++;
+        tilesRow.appendChild(t);
+      }
+      group.appendChild(tilesRow);
+      meldAreaEl.appendChild(group);
+    });
+    meldAreaEl.setAttribute("aria-label",
+      "已碰杠: " + melds.map(function (m) { return meldLabel(m, q.variant); }).join("、"));
+  }
+  function renderHand(q) {
+    renderMelds(q);
+    handEl.innerHTML = "";
+    var groups = handGroups(q);
+    var rows;
+    if ((q.melds || []).length > 0) {
+      // 碰杠版手牌至多 10 张, 一行排开看得更清
+      rows = [groups.reduce(function (acc, g) { return acc.concat(g); }, [])];
+    } else if (groups.length <= 1) {
+      var all = groups[0] || [];
+      rows = [all.slice(0, 7), all.slice(7)];
+    } else {
+      // 找分组切点, 让两行尽量均衡
+      var bestSplit = 1, bestMax = Infinity;
+      for (var sp = 1; sp < groups.length; sp++) {
+        var a = 0, b = 0, i;
+        for (i = 0; i < sp; i++) a += groups[i].length;
+        for (i = sp; i < groups.length; i++) b += groups[i].length;
+        if (Math.max(a, b) < bestMax) { bestMax = Math.max(a, b); bestSplit = sp; }
+      }
+      rows = [
+        groups.slice(0, bestSplit).reduce(function (acc, g) { return acc.concat(g); }, []),
+        groups.slice(bestSplit).reduce(function (acc, g) { return acc.concat(g); }, [])
+      ];
+    }
+    var cols = Math.max.apply(null, rows.map(function (r) { return r.length; }));
+    var innerW = tableEl.clientWidth - (EMBED_X ? 16 : 28);
+    // 嵌入小窗(高 ≤560,如 480×480)牌面压一档,保证选项与计时同屏看清、不滚动
+    var tileCap = (q.melds || []).length > 0 ? 54 : 60;
+    if (EMBED_X) {
+      var shortWin = window.innerHeight <= 560;
+      tileCap = (q.melds || []).length > 0 ? (shortWin ? 40 : 54) : (shortWin ? 40 : 52);
+    }
+    var tileW = Math.max(24, Math.min(tileCap, Math.floor((innerW - (cols - 1) * 4) / cols)));
+    var dealIdx = 0;
+    rows.forEach(function (row) {
+      if (!row.length) return;
+      var rowEl = document.createElement("div");
+      rowEl.className = "hand-row";
+      row.forEach(function (id) {
+        var t = tileEl(id, "", q.variant);
+        t.style.setProperty("--tw", tileW + "px");
+        t.style.animationDelay = (dealIdx * 26) + "ms";
+        dealIdx++;
+        rowEl.appendChild(t);
+      });
+      handEl.appendChild(rowEl);
+    });
+    handEl.setAttribute("aria-label",
+      ((q.melds || []).length
+        ? "已碰杠: " + q.melds.map(function (m) { return meldLabel(m, q.variant); }).join("、") + "; "
+        : "") +
+      "手牌: " + q.hand.map(function (id) { return tileName(id, q.variant); }).join(" ") +
+      (q.missing !== null ? ", 定缺" + SUIT_NAMES[q.missing] : ""));
+    missingBadge.textContent = q.missing !== null
+      ? "定缺 · " + SUIT_NAMES[q.missing]
+      : VARIANTS[q.variant].badge;
+    promptTextEl.textContent = (q.melds || []).length ? "手牌叫哪几张？" : "它叫哪几张？";
+    $("embedIntro").textContent = (q.melds || []).length
+      ? "上面是已碰杠的牌，只看手牌叫什么，选全部叫口"
+      : "看这副牌叫什么，选全部叫口";
+    modeChip.textContent = VARIANTS[q.variant].short + " · " +
+      ((q.melds || []).length ? "碰杠" + q.melds.length + "组" : "全手牌") +
+      " · " + MODES[mode].chip;
+  }
+  function renderProgress() {
+    var wrap = $("progressDots");
+    wrap.innerHTML = "";
+    for (var i = 0; i < TOTAL_Q; i++) {
+      var d = document.createElement("span");
+      d.className = "dot" +
+        (results[i] === true ? " right" : results[i] === false ? " wrong" :
+         (i === qIndex && (phase === "question" || phase === "explain" || phase === "paused") ? " current" : ""));
+      wrap.appendChild(d);
+    }
+  }
+  function renderOptions() {
+    optionsEl.innerHTML = "";
+    currentOptions.options.forEach(function (ids, idx) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "opt" + (ids.length > 7 ? " many" : ids.length >= 4 ? " mid" : "");
+      btn.setAttribute("aria-label", "叫口: " + setName(ids, current.variant));
+      var tilesRow = document.createElement("span");
+      tilesRow.className = "opt-tiles";
+      ids.forEach(function (id) { tilesRow.appendChild(tileEl(id, "mini", current.variant)); });
+      var label = document.createElement("span");
+      label.className = "opt-label";
+      label.textContent = setName(ids, current.variant);
+      btn.appendChild(tilesRow);
+      btn.appendChild(label);
+      btn.addEventListener("click", function () { answer(idx); });
+      optionsEl.appendChild(btn);
+    });
+  }
+
+  /* ============================================================
+     流程
+     ============================================================ */
+  function showOverlay(id) {
+    ["startOverlay", "pauseOverlay", "overOverlay"].forEach(function (oid) {
+      $(oid).classList.toggle("hidden", oid !== id);
+    });
+  }
+  function hideOverlays() {
+    ["startOverlay", "pauseOverlay", "overOverlay"].forEach(function (oid) {
+      $(oid).classList.add("hidden");
+    });
+  }
+  function updateStartPanel() {
+    document.querySelectorAll(".variant-btn").forEach(function (btn) {
+      var sel = btn.getAttribute("data-variant") === selectedVariant;
+      btn.classList.toggle("selected", sel);
+      btn.setAttribute("aria-checked", String(sel));
+    });
+    document.querySelectorAll(".form-btn").forEach(function (btn) {
+      var sel = btn.getAttribute("data-form") === selectedForm;
+      btn.classList.toggle("selected", sel);
+      btn.setAttribute("aria-checked", String(sel));
+    });
+    document.querySelectorAll(".mode-btn").forEach(function (btn) {
+      var sel = btn.getAttribute("data-mode") === selectedMode;
+      btn.classList.toggle("selected", sel);
+      btn.setAttribute("aria-checked", String(sel));
+    });
+    $("variantRule").textContent = VARIANTS[selectedVariant].rule;
+    $("startBtn").textContent = MODES[selectedMode].startLabel;
+    var best = getBest(selectedVariant, selectedMode, selectedForm);
+    $("startBest").textContent = best > 0
+      ? VARIANTS[selectedVariant].label + " · " + FORMS[selectedForm].label + " · " +
+        MODES[selectedMode].label + "最高 " + best + " 分, 来破纪录!"
+      : "";
+  }
+
+  // 嵌入模式结算/暂停里的切换按钮:高亮当前玩法与时间模式
+  function refreshEmbedSwitchers() {
+    document.querySelectorAll("[data-switch-variant]").forEach(function (btn) {
+      btn.classList.toggle("selected", btn.getAttribute("data-switch-variant") === variant);
+    });
+    document.querySelectorAll("[data-switch-mode]").forEach(function (btn) {
+      btn.classList.toggle("selected", btn.getAttribute("data-switch-mode") === mode);
+    });
+  }
+
+  function startGame(autoStart) {
+    // 嵌入模式打开即自动开局时不碰音频,等首次点击(answer 等)再启动
+    if (!autoStart) ensureAudio();
+    mode = selectedMode;
+    variant = selectedVariant;
+    form = selectedForm;
+    bestAtStart = getBest(variant, mode, form);
+    var fullSpecs = specsFor(variant), meldSpecs = meldSpecsFor(variant), specs;
+    if (form === "full") {
+      specs = fullSpecs;
+    } else if (form === "meld") {
+      specs = meldSpecs;
+    } else {
+      // 随机混合: 第一题全手牌热身, 其余 9 题随机 5 题碰杠
+      var meldIdx = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 5);
+      var meldOrder = 0;
+      specs = fullSpecs.map(function (spec, i) {
+        return meldIdx.indexOf(i) >= 0 ? meldSpecs[meldOrder++] : spec;
+      });
+    }
+    questions = specs.map(generateQuestion);
+    qIndex = 0;
+    results = [];
+    score = 0; streak = 0; maxStreak = 0; correctCount = 0;
+    totalElapsedMs = 0; fastestCorrectMs = null;
+    particles = [];
+    floatersEl.innerHTML = "";
+    hideOverlays();
+    refreshEmbedSwitchers();
+    sfx.start();
+    startBgm();
+    showQuestion();
+  }
+
+  function showQuestion() {
+    current = questions[qIndex];
+    currentOptions = makeOptions(current);
+    elapsedMs = 0;
+    lastTickSecond = null;
+    phase = "question";
+    explainWrap.classList.add("hidden");
+    optionsEl.classList.remove("hidden");
+    $("answerArea").classList.remove("explaining");
+    optionsEl.scrollTop = 0;
+    renderHand(current);
+    renderOptions();
+    renderProgress();
+    renderHud();
+    renderTimer();
+    sfx.deal();
+  }
+
+  function scoreFor(elapsed) {
+    var limit = MODES[mode].limitMs;
+    var speedBonus;
+    if (limit === null) {
+      // 读秒: ≤3 秒极快(约 +98 起), ≤7 秒优秀(约 +42 起), 10 秒后只剩基础分
+      speedBonus = Math.max(0, Math.round(140 - (elapsed / 1000) * 14));
+    } else {
+      // 7 秒挑战速度分上限 90, 3 秒极限上限 120, 按剩余时间比例给
+      var cap = limit >= 7000 ? 90 : 120;
+      speedBonus = Math.round(cap * Math.max(limit - elapsed, 0) / limit);
+    }
+    var streakBonus = Math.min(Math.max(streak - 1, 0), 4) * 15;
+    return 100 + speedBonus + streakBonus;
+  }
+
+  function answer(idx) {
+    if (phase !== "question") return;
+    ensureAudio();
+    settle(idx, false);
+  }
+  function onTimeout() {
+    if (phase !== "question") return;
+    elapsedMs = MODES[mode].limitMs;
+    settle(-1, true);
+  }
+
+  function settle(chosenIdx, timedOut) {
+    phase = "explain";
+    $("answerArea").classList.add("explaining");
+    var correct = chosenIdx === currentOptions.correctIndex;
+    results[qIndex] = correct;
+    totalElapsedMs += elapsedMs;
+    var gained = 0;
+    if (correct) {
+      streak++;
+      if (streak > maxStreak) maxStreak = streak;
+      correctCount++;
+      if (fastestCorrectMs === null || elapsedMs < fastestCorrectMs) fastestCorrectMs = elapsedMs;
+      gained = scoreFor(elapsedMs);
+      score += gained;
+    } else {
+      streak = 0;
+    }
+
+    // 选项着色
+    var optBtns = optionsEl.querySelectorAll(".opt");
+    optBtns.forEach(function (btn, i) {
+      btn.disabled = true;
+      if (i === currentOptions.correctIndex) btn.classList.add("correct");
+      else if (i === chosenIdx) btn.classList.add("wrong");
+      else btn.classList.add("dim");
+    });
+
+    // 反馈
+    if (correct) {
+      var rect = optBtns[chosenIdx].getBoundingClientRect();
+      burst(rect.left + rect.width / 2, rect.top + rect.height / 2, streak >= 3 ? 34 : 22, streak >= 3 ? 1.35 : 1);
+      floater(rect.left + rect.width / 2, rect.top - 6, "+" + gained, "");
+      if (streak >= 3) {
+        floater(window.innerWidth / 2, rect.top - 40, streak + " 连对!", "streak");
+        showBanner(streak + " 连对");
+      }
+      streakEl.classList.remove("pop"); void streakEl.offsetWidth; streakEl.classList.add("pop");
+      sfx.correct(streak);
+      buzz(streak >= 3 ? [16, 30, 16] : 14);
+    } else {
+      shakeTable();
+      sfx.wrong();
+      buzz([30, 40, 30]);
+    }
+
+    renderExplanation(chosenIdx, timedOut, correct, gained);
+    renderProgress();
+    renderHud();
+    renderTimer();
+  }
+
+  function renderExplanation(chosenIdx, timedOut, correct, gained) {
+    var waits = current.waits;
+    if (correct) {
+      resultLine.className = "good";
+      resultLine.innerHTML = "答对了!本题 " + fmtSec(elapsedMs) + " 秒" +
+        ' <span class="pts">+' + gained + " 分</span>" +
+        (streak >= 2 ? " · " + streak + " 连对" : "");
+    } else if (timedOut) {
+      resultLine.className = "bad";
+      resultLine.textContent = "超时了!正确答案是叫 " + setName(waits, current.variant);
+    } else {
+      resultLine.className = "bad";
+      resultLine.textContent = "不对,正确答案是叫 " + setName(waits, current.variant);
+    }
+
+    if (!correct && chosenIdx >= 0) {
+      var chosen = currentOptions.options[chosenIdx];
+      var missed = waits.filter(function (id) { return chosen.indexOf(id) < 0; });
+      var extra = chosen.filter(function (id) { return waits.indexOf(id) < 0; });
+      var parts = [];
+      if (missed.length) parts.push("漏听了 " + setName(missed, current.variant));
+      if (extra.length) parts.push("多听了 " + setName(extra, current.variant));
+      diffLine.textContent = parts.join(" · ");
+    } else {
+      diffLine.textContent = correct
+        ? "共 " + waits.length + " 张叫口,全部看出来了。"
+        : "共 " + waits.length + " 张叫口,拆解在下面。";
+    }
+
+    decompList.innerHTML = "";
+    waits.forEach(function (w) {
+      var d = findDecomp(current.hand, w, current);
+      var line = document.createElement("div");
+      line.className = "decomp-line";
+      var head = "<b>摸 " + tileName(w, current.variant) + "</b> ";
+      if (!d) {
+        line.innerHTML = head + "就胡了";
+      } else if (d.type === "thirteen") {
+        line.innerHTML = head + "十三幺:13 种幺九字牌齐了," +
+          tileNameRaw(d.pairId) + " 做将成对。";
+      } else if (d.type === "seven") {
+        var groups = d.groups.map(function (g) {
+          return '<span class="grp">' + groupText(g, current) + "</span>";
+        }).join(" ");
+        line.innerHTML = head +
+          (d.dragon ? "龙七对(四张算两对):" : "七对:") + groups;
+      } else {
+        var melds = d.melds.map(function (m) {
+          return '<span class="grp">' + groupText(m, current) + "</span>";
+        }).join(" · ");
+        var openMelds = (current.melds || []).map(function (m) {
+          return '<span class="grp">' + meldLabel(m, current.variant) + "</span>";
+        }).join("、");
+        line.innerHTML = head + (openMelds ? openMelds + " · " : "") + "将 " +
+          '<span class="grp pair-grp">' + groupText(d.pair, current) + "</span>" +
+          (melds ? " · " + melds : "");
+      }
+      decompList.appendChild(line);
+    });
+
+    nextBtn.textContent = qIndex >= TOTAL_Q - 1 ? "看 结 算" : "下 一 题";
+    explainWrap.classList.remove("hidden");
+    $("explainScroll").scrollTop = 0;
+  }
+
+  function nextQuestion() {
+    if (phase !== "explain") return;
+    ensureAudio();
+    sfx.select();
+    if (qIndex >= TOTAL_Q - 1) {
+      gameOver();
+    } else {
+      qIndex++;
+      showQuestion();
+    }
+  }
+
+  function pauseGame() {
+    if (phase !== "question" && phase !== "explain") return;
+    pausedFrom = phase;
+    phase = "paused";
+    $("pauseInfo").textContent =
+      VARIANTS[variant].label + " · " + FORMS[form].label + " · " + MODES[mode].label + " · 第 " + (qIndex + 1) +
+      " 题 · 已得 " + score + " 分 · 答对 " + correctCount +
+      " 题。牌面已遮住,计时也停了。";
+    refreshEmbedSwitchers();
+    showOverlay("pauseOverlay");
+    renderHud();
+  }
+  function resumeGame() {
+    if (phase !== "paused") return;
+    ensureAudio();
+    phase = pausedFrom || "question";
+    pausedFrom = null;
+    hideOverlays();
+    renderHud();
+    renderTimer();
+  }
+  function backToModeSelect() {
+    phase = "start";
+    pausedFrom = null;
+    stopBgm();
+    selectedMode = mode;
+    selectedVariant = variant;
+    selectedForm = form;
+    updateStartPanel();
+    showOverlay("startOverlay");
+    renderHud();
+  }
+
+  function titleFor() {
+    if (correctCount === 10) return mode === "challenge3" ? "三 秒 雀 神" : "雀 神 附 体";
+    if (correctCount >= 8) return "听 牌 大 师";
+    if (correctCount >= 6) return "牌 感 不 错";
+    if (correctCount >= 4) return "渐 入 佳 境";
+    return "小 试 身 手";
+  }
+  function gameOver() {
+    phase = "over";
+    stopBgm();
+    sfx.over();
+    buzz([40, 50, 80]);
+    var isBest = score > bestAtStart && score > 0;
+    if (score > getBest(variant, mode)) bestMap[bestKey(variant, mode)] = score;
+    $("overTitle").textContent = EMBED_X
+      ? VARIANTS[variant].short + " · " + MODES[mode].label + " · 打完啦"
+      : VARIANTS[variant].label + " · " + FORMS[form].label + " · " + MODES[mode].label + " · 打完啦";
+    $("finalTitle").textContent = titleFor();
+    $("finalScore").textContent = score;
+    $("newBest").classList.toggle("show", isBest);
+
+    var stats = [
+      { v: correctCount + "/" + TOTAL_Q, k: "答对题数" },
+      { v: fmtSec(totalElapsedMs) + "秒", k: "总用时" },
+      { v: fmtSec(totalElapsedMs / TOTAL_Q) + "秒", k: "平均每题" },
+      { v: fastestCorrectMs === null ? "—" : fmtSec(fastestCorrectMs) + "秒", k: "最快答对" },
+      { v: maxStreak, k: "最高连对" },
+      { v: FORMS[form].label, k: "牌面形式" }
+    ];
+    $("finalStats").innerHTML = stats.map(function (s) {
+      return '<div class="stat"><div class="v">' + s.v + '</div><div class="k">' + s.k + "</div></div>";
+    }).join("");
+    $("overBest").textContent = VARIANTS[variant].label + " · " + FORMS[form].label + " · " +
+      MODES[mode].label + "最高 " + getBest(variant, mode, form) + " 分";
+    refreshEmbedSwitchers();
+    showOverlay("overOverlay");
+    renderHud();
+    // 结算彩带
+    for (var i = 0; i < 5; i++) {
+      burst(window.innerWidth * (0.15 + i * 0.175), window.innerHeight * (0.22 + (i % 2) * 0.14), 26, 1.5);
+    }
+  }
+
+  /* ============================================================
+     主循环: 读秒向上 / 挑战倒计时, 暂停与解释阶段不计时
+     ============================================================ */
+  var lastTs = null;
+  function loop(ts) {
+    requestAnimationFrame(loop);
+    if (lastTs === null) { lastTs = ts; return; }
+    var dt = Math.min(ts - lastTs, 100);
+    lastTs = ts;
+
+    if (phase === "question") {
+      elapsedMs += dt;
+      var limit = MODES[mode].limitMs;
+      if (limit !== null) {
+        var remaining = limit - elapsedMs;
+        var whole = Math.ceil(remaining / 1000);
+        if (whole !== lastTickSecond) {
+          lastTickSecond = whole;
+          if (whole >= 1 && whole <= 3) sfx.tick();
+        }
+        if (remaining <= 0) {
+          renderTimer();
+          onTimeout();
+        } else {
+          renderTimer();
+        }
+      } else {
+        renderTimer();
+      }
+    }
+    stepParticles();
+  }
+  requestAnimationFrame(loop);
+
+  /* ============================================================
+     绑定
+     ============================================================ */
+  document.querySelectorAll(".variant-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      ensureAudio();
+      selectedVariant = btn.getAttribute("data-variant");
+      variant = selectedVariant;
+      updateStartPanel();
+      renderHud();
+      sfx.select();
+    });
+  });
+  document.querySelectorAll(".mode-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      ensureAudio();
+      selectedMode = btn.getAttribute("data-mode");
+      mode = selectedMode;
+      updateStartPanel();
+      renderHud();
+      renderTimer();
+      sfx.select();
+    });
+  });
+  document.querySelectorAll(".form-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      ensureAudio();
+      selectedForm = btn.getAttribute("data-form");
+      form = selectedForm;
+      updateStartPanel();
+      renderHud();
+      sfx.select();
+    });
+  });
+  $("startBtn").addEventListener("click", function () { startGame(); });
+  // 嵌入模式切换玩法/时间:点选直接开新局,不回长菜单
+  document.querySelectorAll("[data-switch-variant]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      selectedVariant = btn.getAttribute("data-switch-variant");
+      selectedMode = mode;
+      selectedForm = form;
+      startGame();
+    });
+  });
+  document.querySelectorAll("[data-switch-mode]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      selectedMode = btn.getAttribute("data-switch-mode");
+      selectedVariant = variant;
+      selectedForm = form;
+      startGame();
+    });
+  });
+  $("againBtn").addEventListener("click", function () {
+    selectedMode = mode; selectedVariant = variant; selectedForm = form; startGame();
+  });
+  $("resumeBtn").addEventListener("click", resumeGame);
+  $("pauseRestartBtn").addEventListener("click", function () {
+    selectedMode = mode; selectedVariant = variant; selectedForm = form; startGame();
+  });
+  $("pauseModeBtn").addEventListener("click", backToModeSelect);
+  $("overModeBtn").addEventListener("click", backToModeSelect);
+  nextBtn.addEventListener("click", nextQuestion);
+  pauseBtn.addEventListener("click", function () {
+    ensureAudio();
+    if (phase === "question" || phase === "explain") pauseGame();
+    else if (phase === "paused") resumeGame();
+  });
+  restartBtn.addEventListener("click", function () {
+    if (phase === "start") return;
+    selectedMode = mode;
+    selectedVariant = variant;
+    selectedForm = form;
+    startGame();
+  });
+  soundBtn.addEventListener("click", function () {
+    soundOn = !soundOn;
+    $("soundIconOn").style.display = soundOn ? "" : "none";
+    $("soundIconOff").style.display = soundOn ? "none" : "";
+    $("soundLabel").textContent = soundOn ? "音效开" : "音效关";
+    soundBtn.setAttribute("aria-pressed", String(soundOn));
+    if (soundOn) {
+      ensureAudio();
+      sfx.select();
+      if (phase === "question" || phase === "explain") startBgm();
+    } else {
+      stopBgm();
+    }
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden && (phase === "question" || phase === "explain")) pauseGame();
+  });
+  window.addEventListener("resize", function () {
+    sizeFx();
+    if (current && phase !== "start") renderHand(current);
+  });
+  document.addEventListener("dblclick", function (e) { e.preventDefault(); });
+
+  /* ============================================================
+     初始画面: 开始面板后先摆一副示例听牌手牌
+     ============================================================ */
+  (function init() {
+    var demoIds = [T(0, 3), T(0, 4), T(0, 5), T(1, 7), T(1, 7)];
+    var demoRow = $("demoRow");
+    demoIds.forEach(function (id) { demoRow.appendChild(tileEl(id)); });
+    var q = document.createElement("span");
+    q.className = "demo-q";
+    q.textContent = "叫?";
+    demoRow.appendChild(q);
+
+    current = validateQuestion({
+      variant: "sichuan",
+      hand: [2,3,4,5,5,6,7,8].map(function (r) { return T(0, r); })
+        .concat([3,4,5,7,7].map(function (r) { return T(1, r); })),
+      missing: 2, pool: rangeIds(0, 17), wildId: -1, kind: "standard"
+    });
+    currentOptions = makeOptions(current);
+    renderHand(current);
+    renderOptions();
+    renderProgress();
+    updateStartPanel();
+    renderHud();
+    renderTimer();
+    sizeFx();
+    if (EMBED_X) {
+      // X 帖子内:不要菜单,打开直接第一题——四川麻将、随机混合牌面、读秒计时。
+      // 无外部请求/登录/父页面消息;最高分只存内存,不用 localStorage,沙盒禁存储也不受影响。
+      selectedVariant = "sichuan";
+      selectedForm = "mixed";
+      selectedMode = "stopwatch";
+      startGame(true);
+    }
+  })();
+})();
+</script>
+</body>
+</html>
